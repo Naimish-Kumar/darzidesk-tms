@@ -46,7 +46,8 @@ return [
     |
     */
 
-    'expiration' => null,
+    // 60 days by default. Expired tokens get a 401 and are pruned daily (see Console\Kernel).
+    'expiration' => (int) env('SANCTUM_EXPIRATION', 60 * 24 * 60) ?: null,
 
     /*
     |--------------------------------------------------------------------------

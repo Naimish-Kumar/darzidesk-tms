@@ -59,6 +59,67 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
     ];
 
+    /** First Spatie role name (custom shop roles included), or null. Used by the mobile app to build its menu. */
+    public function apiRoleName()
+    {
+        try {
+            return optional($this->roles()->orderBy('id')->first())->name;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /** Flat list of every permission name the user has (direct + via roles). */
+    public function apiPermissionNames()
+    {
+        try {
+            return $this->getAllPermissions()->pluck('name')->unique()->values()->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /** ['role' => ..., 'permissions' => [...]] merged into the API's user payloads. */
+    public function apiAccessPayload()
+    {
+        return [
+            'role' => $this->apiRoleName(),
+            'permissions' => $this->apiPermissionNames(),
+        ];
+    }
+
+    /**
+     * The shop owner whose plan applies to this user (owners: themselves; staff: their parent).
+     * Mirrors parentId() without depending on the authenticated user.
+     */
+    public function subscriptionOwner()
+    {
+        if (in_array($this->type, ['owner', 'super admin'], true)) {
+            return $this;
+        }
+
+        return $this->parent_id ? static::find($this->parent_id) : null;
+    }
+
+    /** True when the shop's plan has an expiry date that is already in the past. */
+    public function hasExpiredSubscription()
+    {
+        if (in_array($this->type, ['super admin', 'customer'], true)) {
+            return false;
+        }
+
+        $owner = $this->subscriptionOwner();
+        if (!$owner || $owner->type === 'super admin' || empty($owner->subscription_expire_date)) {
+            return false;
+        }
+
+        try {
+            return Carbon::parse($owner->subscription_expire_date)->endOfDay()->isPast();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
     public function canImpersonate()
     {
         // Example: Only admins can impersonate others

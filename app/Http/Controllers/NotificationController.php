@@ -6,12 +6,40 @@ use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Http\Request;
 
+/**
+ * Email/SMS template management. Templates live in the notifications table next to in-app
+ * notifications; only the shop owner (or the super admin, for their own templates) may manage
+ * them, and only the templates of their own shop (parent_id = parentId()).
+ */
 class NotificationController extends Controller
 {
+    private function canManageTemplates(string $permission): bool
+    {
+        $user = \Auth::user();
+
+        if ($user->type === 'super admin') {
+            return true;
+        }
+
+        return $user->type === 'owner' && $user->can($permission);
+    }
+
+    /** A template of the current shop, or 404. */
+    private function findTemplate($encryptedId): Notification
+    {
+        try {
+            $id = decrypt($encryptedId);
+        } catch (\Throwable $e) {
+            abort(404);
+        }
+
+        return Notification::templatesOf(parentId())->where('id', $id)->firstOrFail();
+    }
+
     public function index()
     {
-        if (\Auth::user()->can('manage notification')) {
-            $notifications = Notification::orderBy('id', 'desc')->get();
+        if ($this->canManageTemplates('manage notification')) {
+            $notifications = Notification::templatesOf(parentId())->orderBy('id', 'desc')->get();
             return view('notification.index', compact('notifications'));
         } else {
             return redirect()->back()->with('error', __('Permission denied.'));
@@ -20,6 +48,9 @@ class NotificationController extends Controller
 
     public function create()
     {
+        if (!$this->canManageTemplates('create notification')) {
+            return redirect()->back()->with('error', __('Permission denied.'));
+        }
         $Notifications = Notification::$modules;
         $notification_option = [];
         foreach ($Notifications as $key => $value) {
@@ -30,11 +61,11 @@ class NotificationController extends Controller
 
     public function store(Request $request)
     {
-        if (\Auth::user()->can('create notification')) {
+        if ($this->canManageTemplates('create notification')) {
             $validator = \Validator::make(
                 $request->all(),
                 [
-                    'module' => 'required',
+                    'module' => 'required|in:' . implode(',', Notification::templateModules()),
                     'subject' => 'required',
                     'message' => 'required',
                 ]
@@ -44,10 +75,11 @@ class NotificationController extends Controller
                 return redirect()->back()->with('error', $messages->first());
             }
 
-            $exist = Notification::where('module', $request->module)->first();
+            $exist = Notification::templatesOf(parentId())->where('module', $request->module)->first();
             if (empty($exist)) {
                 $notification = new Notification();
                 $notification->module = $request->module;
+                $notification->parent_id = parentId();
                 $notification->subject = $request->subject;
                 $notification->message = $request->message;
 
@@ -69,8 +101,10 @@ class NotificationController extends Controller
 
     public function edit($id)
     {
-        $id = decrypt($id);
-        $notification = Notification::find($id);
+        if (!$this->canManageTemplates('edit notification')) {
+            return redirect()->back()->with('error', __('Permission denied.'));
+        }
+        $notification = $this->findTemplate($id);
         $short_code = $notification->short_code;
 
 
@@ -84,7 +118,7 @@ class NotificationController extends Controller
 
     public function update(Request $request, $id)
     {
-        if (\Auth::user()->can('edit notification')) {
+        if ($this->canManageTemplates('edit notification')) {
             $validator = \Validator::make(
                 $request->all(),
                 [
@@ -96,8 +130,7 @@ class NotificationController extends Controller
                 $messages = $validator->getMessageBag();
                 return redirect()->back()->with('error', $messages->first());
             }
-            $id = decrypt($id);
-            $notification = Notification::find($id);
+            $notification = $this->findTemplate($id);
             $notification->subject = $request->subject;
             $notification->message = $request->message;
             $notification->enabled_email = $request->enabled_email;
@@ -113,9 +146,8 @@ class NotificationController extends Controller
 
     public function destroy($id)
     {
-        if (\Auth::user()->can('delete notification')) {
-            $id = decrypt($id);
-            $notification = Notification::find($id);
+        if ($this->canManageTemplates('delete notification')) {
+            $notification = $this->findTemplate($id);
             $notification->delete();
             return redirect()->back()->with('success', __('Notification successfully deleted.'));
         } else {

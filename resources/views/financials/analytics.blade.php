@@ -354,10 +354,10 @@
         const monthlyOptions = {
             series: [{
                 name: "{{ __('Total Collections') }}",
-                data: {!! json_encode($monthlyRevenues) !!}
+                data: {!! json_encode($monthlyRevenues, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}
             }, {
                 name: "{{ __('Total Operating Costs') }}",
-                data: {!! json_encode($monthlyExpenses) !!}
+                data: {!! json_encode($monthlyExpenses, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}
             }],
             chart: {
                 type: 'area',
@@ -374,7 +374,7 @@
                 gradient: { opacityFrom: 0.4, opacityTo: 0.05 }
             },
             xaxis: {
-                categories: {!! json_encode($monthlyLabels) !!},
+                categories: {!! json_encode($monthlyLabels, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!},
                 axisBorder: { show: false },
                 axisTicks: { show: false },
                 labels: {
@@ -417,8 +417,8 @@
         @endphp
 
         const pmOptions = {
-            series: {!! json_encode($pmData) !!},
-            labels: {!! json_encode($pmLabels) !!},
+            series: {!! json_encode($pmData, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!},
+            labels: {!! json_encode($pmLabels, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!},
             chart: {
                 type: 'donut',
                 height: 260,

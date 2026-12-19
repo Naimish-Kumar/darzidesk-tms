@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\PaginatesResponses;
 use App\Http\Controllers\Api\Concerns\ShopRecords;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -10,6 +11,7 @@ use App\Models\Measurement;
 use App\Models\MeasurementHistory;
 use App\Models\Invoice;
 use App\Models\Appointment;
+use App\Services\DocumentNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -17,6 +19,7 @@ use Illuminate\Validation\ValidationException;
 class CustomerPortalController extends Controller
 {
     use ShopRecords;
+    use PaginatesResponses;
 
     /** Closed order statuses (Order::$status slugs are lowercase). */
     private const CLOSED_STATUSES = ['delivered', 'cancelled', 'completed'];
@@ -153,12 +156,15 @@ class CustomerPortalController extends Controller
     {
         $user = $request->user();
 
-        $orders = Order::withoutGlobalScopes()
+        $query = Order::withoutGlobalScopes()
             ->where('customer_id', $user->id)
-            ->with(['productionStage', 'clothTypes'])
-            ->orderBy('id', 'desc')
-            ->get()
-            ->map(function ($order) {
+            ->with(array_merge(['productionStage'], $this->orderAmountRelations()))
+            ->orderBy('id', 'desc');
+        [$rows, $meta] = $this->fetchList($query);
+        $currency = $this->currencySymbol();
+
+        $orders = $rows->map(function ($order) {
+                $amount = $this->orderAmount($order);
                 return [
                     'id' => $order->id,
                     'order_id' => $order->order_id,
@@ -167,16 +173,14 @@ class CustomerPortalController extends Controller
                     'stage_name' => $order->productionStage->name ?? 'Pending',
                     'deadline_date' => $order->deadline_date,
                     'tracking_token' => $order->tracking_token,
-                    'total_amount' => $this->orderAmount($order),
+                    'total_amount' => $amount,
+                    'total_amount_value' => $this->moneyValue($amount),
                     'status_label' => Order::$status[$order->status] ?? ucfirst(str_replace('_', ' ', (string) $order->status)),
                     'created_at' => $order->created_at ? $order->created_at->format('Y-m-d H:i') : null,
                 ];
             });
 
-        return response()->json([
-            'success' => true,
-            'data' => $orders
-        ]);
+        return $this->listResponse($orders, $meta, 'data', ['currency_symbol' => $currency]);
     }
 
     /**
@@ -234,15 +238,23 @@ class CustomerPortalController extends Controller
     {
         $user = $request->user();
 
-        $invoices = Invoice::withoutGlobalScopes()->where('customer_id', $user->id)
+        $query = Invoice::withoutGlobalScopes()->where('customer_id', $user->id)
             ->with(['items', 'payments', 'shop:id,name,shop_name,phone_number,address,city'])
-            ->orderBy('id', 'desc')
-            ->get();
+            ->orderBy('id', 'desc');
+        [$rows, $meta] = $this->fetchList($query);
 
-        return response()->json([
-            'success' => true,
-            'data' => $invoices
-        ]);
+        // Model attributes as before, plus numeric totals so the app doesn't have to sum items itself.
+        $invoices = $rows->map(function ($inv) {
+            $total = (float) $inv->getInvoiceTotalAmount();
+            $paid = (float) $inv->getPaidAmount();
+            return array_merge($inv->toArray(), [
+                'total_amount_value' => $this->moneyValue($total),
+                'paid_amount_value' => $this->moneyValue($paid),
+                'due_amount_value' => $this->moneyValue($total - $paid),
+            ]);
+        });
+
+        return $this->listResponse($invoices, $meta, 'data', ['currency_symbol' => $this->currencySymbol()]);
     }
 
     /**
@@ -352,20 +364,24 @@ class CustomerPortalController extends Controller
 
         $trackingToken = \Str::uuid()->toString();
 
-        $order = new Order();
-        $order->parent_id = $shop->id;
-        $order->order_id = $this->nextOrderNumber($shop->id); // integer column
-        $order->tracking_token = $trackingToken;
-        $order->customer_id = $user->id;
-        $order->cloth_type = $clothTypeId;
-        $order->order_date = date('Y-m-d');
-        $order->deadline_date = $request->deadline_date;
-        $order->quantity = 1;
-        $order->febric = $request->fabric_details ?? 'Customer Provided Fabric';
-        $order->status = 'pending';
-        $order->notes = 'Custom Request (' . $request->cloth_title . '): ' . ($request->notes ?? '');
-        $order->production_stage_id = $this->firstProductionStageId($shop->id);
-        $order->save();
+        $order = DocumentNumber::createOrder((int) $shop->id, function (int $number) use ($shop, $trackingToken, $user, $clothTypeId, $request) {
+            $order = new Order();
+            $order->parent_id = $shop->id;
+            $order->order_id = $number; // integer column
+            $order->tracking_token = $trackingToken;
+            $order->customer_id = $user->id;
+            $order->cloth_type = $clothTypeId;
+            $order->order_date = date('Y-m-d');
+            $order->deadline_date = $request->deadline_date;
+            $order->quantity = 1;
+            $order->febric = $request->fabric_details ?? 'Customer Provided Fabric';
+            $order->status = 'pending';
+            $order->notes = 'Custom Request (' . $request->cloth_title . '): ' . ($request->notes ?? '');
+            $order->production_stage_id = $this->firstProductionStageId($shop->id);
+            $order->save();
+
+            return $order;
+        });
 
         try {
             NotificationController::createNotification(

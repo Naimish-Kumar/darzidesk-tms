@@ -155,7 +155,7 @@
                             @csrf
                             <div class="input-group">
                                 <input type="text" name="order_query" class="form-control dd-search-input" 
-                                    placeholder="{{ __('Enter Order Code (e.g. #ORD-001)...') }}" 
+                                    placeholder="{{ __('Enter your order tracking code...') }}" 
                                     value="{{ $searchQuery ?? '' }}" required>
                                 <button type="submit" class="dd-search-btn">
                                     <i class="ti ti-search me-1"></i> {{ __('Track') }}

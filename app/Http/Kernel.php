@@ -67,6 +67,9 @@ class Kernel extends HttpKernel
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'XSS' => \App\Http\Middleware\XSS::class,
         'customer.restrict' => \App\Http\Middleware\RestrictCustomerApiAccess::class,
+        'subscription.active' => \App\Http\Middleware\EnsureActiveSubscription::class,
+        'plan.limit' => \App\Http\Middleware\EnforcePlanLimit::class,
+        'perm' => \App\Http\Middleware\EnsureApiPermission::class,
 
     ];
 }

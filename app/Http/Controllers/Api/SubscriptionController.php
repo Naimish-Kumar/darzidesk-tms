@@ -32,6 +32,7 @@ class SubscriptionController extends Controller
                 'id' => $currentSub->id,
                 'title' => $currentSub->title,
                 'package_amount' => $currency_symbol . number_format($currentSub->package_amount, 2),
+                'package_amount_value' => round((float) $currentSub->package_amount, 2),
                 'package_amount_raw' => $currentSub->package_amount,
                 'interval' => $currentSub->interval,
                 'user_limit' => $currentSub->user_limit,
@@ -57,6 +58,7 @@ class SubscriptionController extends Controller
                 'id' => $sub->id,
                 'title' => $sub->title,
                 'package_amount' => $currency_symbol . number_format($sub->package_amount, 2),
+                'package_amount_value' => round((float) $sub->package_amount, 2),
                 'package_amount_raw' => $sub->package_amount,
                 'interval' => $sub->interval,
                 'user_limit' => $sub->user_limit,
@@ -72,7 +74,8 @@ class SubscriptionController extends Controller
                 'current_subscription' => $current_subscription_data,
                 'usages' => $usages,
                 'subscriptions' => $subscriptions,
-            ]
+            ],
+            'currency_symbol' => $currency_symbol,
         ]);
     }
 
@@ -88,7 +91,8 @@ class SubscriptionController extends Controller
 
         $currency_symbol = settings()['CURRENCY_SYMBOL'] ?? '₹';
 
-        $transactions = PackageTransaction::where('user_id', $user->id)
+        $transactions = PackageTransaction::with('subscriptions')
+            ->where('user_id', $user->id)
             ->orderBy('created_at', 'DESC')
             ->get()
             ->map(function ($txn) use ($currency_symbol) {
@@ -96,6 +100,7 @@ class SubscriptionController extends Controller
                     'id' => $txn->id,
                     'subscription_name' => $txn->subscriptions->title ?? 'Unknown Plan',
                     'amount' => $currency_symbol . number_format($txn->amount, 2),
+                    'amount_value' => round((float) $txn->amount, 2),
                     'payment_type' => $txn->payment_type ?? 'Mock Payment',
                     'payment_status' => $txn->payment_status ?? 'Success',
                     'transaction_id' => $txn->transaction_id ?? 'N/A',
@@ -105,7 +110,8 @@ class SubscriptionController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $transactions
+            'data' => $transactions,
+            'currency_symbol' => $currency_symbol,
         ]);
     }
 

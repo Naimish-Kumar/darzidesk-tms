@@ -749,15 +749,41 @@ if (!function_exists('getTaxRate')) {
         if (empty($itemtax)) return 0;
         $itemtaxs = explode(',', $itemtax);
         $itemTaxRate = 0;
+        // Tax rows are cached for the current request (one query per distinct tax id, not per item).
+        $cache = taxRateCache();
+        $scope = \Auth::check() ? (int) parentId() : 0;
         foreach ($itemtaxs as $tax) {
-            $taxModel = \App\Models\Tax::find($tax);
-            if ($taxModel) {
-                $itemTaxRate += $taxModel->rate;
+            $tax = trim((string) $tax);
+            if ($tax === '') continue;
+            $key = $scope . ':' . $tax;
+            if (!$cache->offsetExists($key)) {
+                $taxModel = \App\Models\Tax::find($tax);
+                $cache[$key] = $taxModel ? (float) $taxModel->rate : null;
+            }
+            if ($cache[$key] !== null) {
+                $itemTaxRate += $cache[$key];
             } elseif (is_numeric($tax)) {
                 $itemTaxRate += (float)$tax;
             }
         }
         return $itemTaxRate;
+    }
+}
+if (!function_exists('taxRateCache')) {
+    /** Per-request (per application instance) cache of tax rates used by getTaxRate(). */
+    function taxRateCache(): \ArrayObject
+    {
+        $app = app();
+        if (!$app->bound('darzidesk.tax_rate_cache')) {
+            $app->instance('darzidesk.tax_rate_cache', new \ArrayObject());
+        }
+        return $app->make('darzidesk.tax_rate_cache');
+    }
+}
+if (!function_exists('forgetTaxRateCache')) {
+    function forgetTaxRateCache(): void
+    {
+        taxRateCache()->exchangeArray([]);
     }
 }
 if (!function_exists('taxRate')) {

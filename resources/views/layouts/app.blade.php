@@ -50,6 +50,23 @@
             @endif
             <!-- [ breadcrumb ] end -->
 
+            @auth
+                @if (Auth::user()->hasExpiredSubscription())
+                    <div class="alert alert-warning alert-dismissible fade show d-flex align-items-center gap-2" role="alert">
+                        <i class="ti ti-alert-triangle"></i>
+                        <div>
+                            <strong>{{ __('Your subscription has expired.') }}</strong>
+                            {{ __('Your shop is in read-only mode: you can view your data, but adding or changing records is paused until the plan is renewed.') }}
+                            @if (in_array(Auth::user()->type, ['owner'], true) && Route::has('subscriptions.index'))
+                                <a href="{{ route('subscriptions.index') }}" class="alert-link">{{ __('Renew now') }}</a>
+                            @else
+                                {{ __('Please ask the shop owner to renew the plan.') }}
+                            @endif
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ __('Close') }}"></button>
+                    </div>
+                @endif
+            @endauth
 
             <!-- [ Main Content ] start -->
             @include('admin.content')

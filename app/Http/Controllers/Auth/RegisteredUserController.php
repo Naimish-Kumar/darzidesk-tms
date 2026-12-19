@@ -19,7 +19,9 @@ class RegisteredUserController extends Controller
     public function create()
     {
         $user = User::find(1);
-        \App::setLocale($user->lang);
+        if ($user && !empty($user->lang)) {
+            \App::setLocale($user->lang);
+        }
         $registerPage = getSettingsValByName('register_page');
 
         if ($registerPage == 'on') {

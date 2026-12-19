@@ -380,13 +380,13 @@
             },
             series: [{
                 name: "{{ __('Total Users') }}",
-                data: {!! json_encode($result['organizationByMonth']['data']) !!}
+                data: {!! json_encode($result['organizationByMonth']['data'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}
             }, {
                 name: "{{ __('Total Payment') }}",
-                data: {!! json_encode($result['paymentByMonth']['data']) !!}
+                data: {!! json_encode($result['paymentByMonth']['data'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}
             }],
             xaxis: {
-                categories: {!! json_encode($result['organizationByMonth']['label']) !!},
+                categories: {!! json_encode($result['organizationByMonth']['label'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!},
                 tooltip: { enabled: false },
                 labels: {
                     hideOverlappingLabels: true,

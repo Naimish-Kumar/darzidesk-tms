@@ -15,8 +15,8 @@ class ProductionManagementTest extends TestCase
     public function test_default_production_stages_can_be_retrieved_or_seeded()
     {
         $stages = ProductionStage::getDefaultStages();
-        $this->assertCount(6, $stages);
-        $this->assertEquals('Pending', $stages[0]['name']);
+        $this->assertCount(5, $stages);
+        $this->assertEquals('New Order', $stages[0]['name']);
         $this->assertEquals('Cutting', $stages[1]['name']);
     }
 

@@ -15,15 +15,18 @@ class OrderController extends Controller
     private function getUserOrders()
     {
         if (\Auth::user()->type == 'customer') {
-            return Order::where('customer_id', \Auth::user()->id)
+            return Order::with(['customers', 'clothTypes', 'users', 'invoices'])
+                ->where('customer_id', \Auth::user()->id)
                 ->orderBy('id', 'desc')
                 ->get();
         } elseif (\Auth::user()->type == 'employee') {
-            return Order::where('responsible', \Auth::user()->id)
+            return Order::with(['customers', 'clothTypes', 'users', 'invoices'])
+                ->where('responsible', \Auth::user()->id)
                 ->orderBy('id', 'desc')
                 ->get();
         } else {
-            return Order::orderBy('id', 'desc')
+            return Order::with(['customers', 'clothTypes', 'users', 'invoices'])
+                ->orderBy('id', 'desc')
                 ->get();
         }
     }
@@ -114,30 +117,35 @@ class OrderController extends Controller
                 }
             }
 
-            $order = new Order();
-            $order->parent_id = parentId();
-            $order->order_id = $request->order_id;
-            $order->tracking_token = \Illuminate\Support\Str::random(16);
-            $order->customer_id = $request->customer_id;
-            $order->order_date = $request->order_date;
-            $order->deadline_date = $request->deadline_date;
-            $order->quantity = $request->quantity;
-            $order->febric = $request->febric;
-            $order->febric_color = $request->febric_color;
-            $order->gender = $request->gender;
-            $order->cloth_type = $request->cloth_type;
-            $order->status = (!empty($request->status) && array_key_exists($request->status, Order::$status) && $request->status !== 'delivered')
-                ? $request->status
-                : 'pending';
-            $order->notes = $request->notes;
-            $order->responsible = !empty($request->responsible) ? $request->responsible : 0;
-            $order->measurement = $measurementDetail;
-            $firstStage = \App\Models\ProductionStage::where('parent_id', parentId())->orderBy('order_index', 'asc')->first();
-            if ($firstStage) {
-                $order->production_stage_id = $firstStage->id;
-            }
+            // Number allocation and insert share one transaction (DocumentNumber serialises per shop);
+            // the number shown on the form is kept when it is still free.
+            $order = \App\Services\DocumentNumber::createOrder((int) parentId(), function (int $number) use ($request, $measurementDetail) {
+                $order = new Order();
+                $order->parent_id = parentId();
+                $order->order_id = $number;
+                $order->tracking_token = \Illuminate\Support\Str::random(16);
+                $order->customer_id = $request->customer_id;
+                $order->order_date = $request->order_date;
+                $order->deadline_date = $request->deadline_date;
+                $order->quantity = $request->quantity;
+                $order->febric = $request->febric;
+                $order->febric_color = $request->febric_color;
+                $order->gender = $request->gender;
+                $order->cloth_type = $request->cloth_type;
+                $order->status = (!empty($request->status) && array_key_exists($request->status, Order::$status) && $request->status !== 'delivered')
+                    ? $request->status
+                    : 'pending';
+                $order->notes = $request->notes;
+                $order->responsible = !empty($request->responsible) ? $request->responsible : 0;
+                $order->measurement = $measurementDetail;
+                $firstStage = \App\Models\ProductionStage::where('parent_id', parentId())->orderBy('order_index', 'asc')->first();
+                if ($firstStage) {
+                    $order->production_stage_id = $firstStage->id;
+                }
+                $order->save();
 
-            $order->save();
+                return $order;
+            }, $request->order_id);
 
             // Automatic Fabric Inventory Deduction on Order Creation
             if (!empty($request->febric)) {
@@ -325,6 +333,10 @@ class OrderController extends Controller
             if ($newStatus === 'delivered' && $oldStatus !== 'delivered' && empty($order->invoice)) {
                 return redirect()->back()->with('error', __('This order cannot be manually marked as Delivered. Please create the invoice first.'));
             }
+            if (is_numeric($request->order_id) && (int) $request->order_id !== (int) $order->order_id
+                && \App\Services\DocumentNumber::isTaken(\App\Services\DocumentNumber::ORDER, (int) $order->parent_id, $request->order_id, $order->id)) {
+                return redirect()->back()->with('error', __('This order number is already used by another order.'))->withInput();
+            }
             $order->order_id = $request->order_id;
             $order->customer_id = $request->customer_id;
             $order->order_date = $request->order_date;
@@ -406,12 +418,8 @@ class OrderController extends Controller
 
     public function orderNumber()
     {
-        $latestOrder = Order::where('parent_id', parentId())->latest()->first();
-        if (!$latestOrder) {
-            return 1;
-        } else {
-            return $latestOrder->order_id + 1;
-        }
+        // Preview only: the number is allocated again (collision-safe) when the order is saved.
+        return \App\Services\DocumentNumber::peek(\App\Services\DocumentNumber::ORDER, (int) parentId());
 
     }
 

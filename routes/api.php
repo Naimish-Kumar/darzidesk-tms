@@ -81,6 +81,8 @@ Route::post('/social-login', function (Request $request) {
             'profile_photo_url' => $profileUrl,
             'lang' => $user->lang ?? 'en',
             'parent_id' => $user->parent_id ?? 1,
+            'role' => $user->apiRoleName(),
+            'permissions' => $user->apiPermissionNames(),
         ]
     ]);
 })->middleware('throttle:10,1');
@@ -128,6 +130,8 @@ Route::post('/login', function (Request $request) {
             'lang' => $user->lang ?? 'en',
             'parent_id' => $user->parent_id ?? 1,
             'created_at' => $user->created_at,
+            'role' => $user->apiRoleName(),
+            'permissions' => $user->apiPermissionNames(),
         ]
     ]);
 })->middleware('throttle:10,1');
@@ -170,6 +174,8 @@ Route::post('/register', function (Request $request) {
             'lang' => $user->lang ?? 'en',
             'parent_id' => $user->parent_id ?? 1,
             'created_at' => $user->created_at,
+            'role' => $user->apiRoleName(),
+            'permissions' => $user->apiPermissionNames(),
         ]
     ]);
 })->middleware('throttle:5,1');
@@ -342,10 +348,17 @@ Route::post('/reset-password', function (Request $request) {
 // Customer Self-Registration
 Route::post('/register/customer', [\App\Http\Controllers\Api\CustomerPortalController::class, 'registerCustomer'])->middleware('throttle:5,1');
 
-// Public Order Tracking Endpoint (supports UUID tracking token or Order ID)
+// Simplified Phone Number + OTP authentication (MSG91)
+Route::prefix('auth/phone')->group(function () {
+    Route::post('/send-otp', [\App\Http\Controllers\Api\PhoneAuthController::class, 'sendOtp'])->middleware('throttle:5,1');
+    Route::post('/verify-otp', [\App\Http\Controllers\Api\PhoneAuthController::class, 'verifyOtp'])->middleware('throttle:10,1');
+    Route::post('/complete-registration', [\App\Http\Controllers\Api\PhoneAuthController::class, 'completeRegistration'])->middleware('throttle:10,1');
+});
+
+// Public Order Tracking Endpoint. Matches ONLY the unguessable tracking token: sequential
+// order numbers/ids are never accepted, so orders can't be enumerated across shops.
 Route::get('/orders/track/{token}', function ($token) {
-    $order = \App\Models\Order::where('tracking_token', $token)
-        ->orWhere('order_id', $token)
+    $order = strlen($token) > 100 ? null : \App\Models\Order::where('tracking_token', $token)
         ->with(['customers', 'clothTypes', 'productionStage'])
         ->first();
 
@@ -368,7 +381,7 @@ Route::get('/orders/track/{token}', function ($token) {
             'tracking_token' => $order->tracking_token,
         ],
     ]);
-});
+})->middleware('throttle:30,1');
 
 // Public Tailor Marketplace & Catalog Discovery Routes (No Auth Required)
 Route::get('/marketplace/shops', [\App\Http\Controllers\Api\TailorMarketplaceController::class, 'index']);
@@ -378,7 +391,7 @@ Route::get('/marketplace/shops/{id}', [\App\Http\Controllers\Api\TailorMarketpla
 // Catalog & settings endpoints (/tailor-services, /cloth-types, /measurement-units, /settings) are
 // shop-scoped (parentId()) and the app only calls them after login, so they live in the auth group below.
 
-Route::middleware(['auth:sanctum', 'customer.restrict'])->group(function () {
+Route::middleware(['auth:sanctum', 'customer.restrict', 'subscription.active'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index']);
 
     // FCM Push Notification Token Storage & Testing
@@ -438,16 +451,31 @@ Route::middleware(['auth:sanctum', 'customer.restrict'])->group(function () {
 
     // Shop Owner Services & Price List Management
     Route::get('/tailor-services', [\App\Http\Controllers\Api\TailorServiceController::class, 'index']);
-    Route::post('/tailor-services', [\App\Http\Controllers\Api\TailorServiceController::class, 'store']);
-    Route::put('/tailor-services/{id}', [\App\Http\Controllers\Api\TailorServiceController::class, 'update']);
-    Route::delete('/tailor-services/{id}', [\App\Http\Controllers\Api\TailorServiceController::class, 'destroy']);
+    Route::post('/tailor-services', [\App\Http\Controllers\Api\TailorServiceController::class, 'store'])->middleware('perm:type=manager');
+    Route::put('/tailor-services/{id}', [\App\Http\Controllers\Api\TailorServiceController::class, 'update'])->middleware('perm:type=manager');
+    Route::delete('/tailor-services/{id}', [\App\Http\Controllers\Api\TailorServiceController::class, 'destroy'])->middleware('perm:type=manager');
 
     // Ratings & Reviews
     Route::post('/shop-reviews', [\App\Http\Controllers\Api\ShopReviewController::class, 'store']);
 
     // Auth & Profile Routes
     Route::post('/logout', function (Request $request) {
-        $request->user()->currentAccessToken()->delete();
+        $user = $request->user();
+
+        // Stop push notifications reaching this device for the next person who signs in on it.
+        // If the app sends its fcm_token, only clear it when it is still the one on file
+        // (another device may have registered since); with no token given, always clear.
+        $deviceToken = $request->input('fcm_token');
+        if (!empty($user->fcm_token) && (empty($deviceToken) || hash_equals((string) $user->fcm_token, (string) $deviceToken))) {
+            $user->fcm_token = null;
+            $user->save();
+        }
+
+        $token = $user->currentAccessToken();
+        if ($token && method_exists($token, 'delete')) {
+            $token->delete();
+        }
+
         return response()->json(['success' => true, 'message' => 'Logged out successfully']);
     });
     // Account deletion (Play Store / App Store requirement); customers may call it too.
@@ -474,6 +502,8 @@ Route::middleware(['auth:sanctum', 'customer.restrict'])->group(function () {
                 'profile_photo_url' => $profileUrl,
                 'lang' => $user->lang ?? 'en',
                 'parent_id' => $user->parent_id ?? 1,
+                'role' => $user->apiRoleName(),
+                'permissions' => $user->apiPermissionNames(),
             ]
         ]);
     });
@@ -639,77 +669,77 @@ Route::middleware(['auth:sanctum', 'customer.restrict'])->group(function () {
     });
 
     // Measurement Routes
-    Route::get('/measurements', [\App\Http\Controllers\Api\MeasurementController::class, 'index']);
-    Route::get('/measurements/form-data', [\App\Http\Controllers\Api\MeasurementController::class, 'getFormData']);
-    Route::post('/measurements', [\App\Http\Controllers\Api\MeasurementController::class, 'store']);
-    Route::put('/measurements/{id}', [\App\Http\Controllers\Api\MeasurementController::class, 'update']);
-    Route::delete('/measurements/{id}', [\App\Http\Controllers\Api\MeasurementController::class, 'destroy']);
+    Route::get('/measurements', [\App\Http\Controllers\Api\MeasurementController::class, 'index'])->middleware('perm:manage measurement');
+    Route::get('/measurements/form-data', [\App\Http\Controllers\Api\MeasurementController::class, 'getFormData'])->middleware('perm:manage measurement,create measurement,edit measurement');
+    Route::post('/measurements', [\App\Http\Controllers\Api\MeasurementController::class, 'store'])->middleware('perm:create measurement');
+    Route::put('/measurements/{id}', [\App\Http\Controllers\Api\MeasurementController::class, 'update'])->middleware('perm:edit measurement');
+    Route::delete('/measurements/{id}', [\App\Http\Controllers\Api\MeasurementController::class, 'destroy'])->middleware('perm:delete measurement');
 
     // Staff Routes
-    Route::get('/staff', [\App\Http\Controllers\Api\StaffController::class, 'index']);
-    Route::get('/staff/roles', [\App\Http\Controllers\Api\StaffController::class, 'getRoles']);
-    Route::post('/staff', [\App\Http\Controllers\Api\StaffController::class, 'store']);
-    Route::delete('/staff/{id}', [\App\Http\Controllers\Api\StaffController::class, 'destroy']);
+    Route::get('/staff', [\App\Http\Controllers\Api\StaffController::class, 'index'])->middleware('perm:manage user');
+    Route::get('/staff/roles', [\App\Http\Controllers\Api\StaffController::class, 'getRoles'])->middleware('perm:manage user,create user,edit user');
+    Route::post('/staff', [\App\Http\Controllers\Api\StaffController::class, 'store'])->middleware(['perm:create user', 'plan.limit:staff']);
+    Route::delete('/staff/{id}', [\App\Http\Controllers\Api\StaffController::class, 'destroy'])->middleware('perm:delete user');
 
     // Order Routes
-    Route::get('/orders', [\App\Http\Controllers\Api\OrderController::class, 'index']);
-    Route::get('/orders/statuses', [\App\Http\Controllers\Api\OrderController::class, 'getStatuses']);
-    Route::post('/orders', [\App\Http\Controllers\Api\OrderController::class, 'store']);
-    Route::get('/orders/{id}', [\App\Http\Controllers\Api\OrderController::class, 'show']);
-    Route::put('/orders/{id}', [\App\Http\Controllers\Api\OrderController::class, 'update']);
-    Route::delete('/orders/{id}', [\App\Http\Controllers\Api\OrderController::class, 'destroy']);
-    Route::patch('/orders/{id}/status', [\App\Http\Controllers\Api\OrderController::class, 'updateStatus']);
-    Route::get('/orders/{id}/tag-pdf', [\App\Http\Controllers\Api\OrderController::class, 'downloadGarmentTagPdf']);
+    Route::get('/orders', [\App\Http\Controllers\Api\OrderController::class, 'index'])->middleware('perm:manage order');
+    Route::get('/orders/statuses', [\App\Http\Controllers\Api\OrderController::class, 'getStatuses'])->middleware('perm:manage order,show order');
+    Route::post('/orders', [\App\Http\Controllers\Api\OrderController::class, 'store'])->middleware('perm:create order');
+    Route::get('/orders/{id}', [\App\Http\Controllers\Api\OrderController::class, 'show'])->middleware('perm:manage order,show order');
+    Route::put('/orders/{id}', [\App\Http\Controllers\Api\OrderController::class, 'update'])->middleware('perm:edit order');
+    Route::delete('/orders/{id}', [\App\Http\Controllers\Api\OrderController::class, 'destroy'])->middleware('perm:delete order');
+    Route::patch('/orders/{id}/status', [\App\Http\Controllers\Api\OrderController::class, 'updateStatus'])->middleware('perm:edit order,update order status');
+    Route::get('/orders/{id}/tag-pdf', [\App\Http\Controllers\Api\OrderController::class, 'downloadGarmentTagPdf'])->middleware('perm:manage order,show order');
 
     // Expense Routes
-    Route::get('/expenses', [\App\Http\Controllers\Api\ExpenseController::class, 'index']);
-    Route::get('/expenses/categories', [\App\Http\Controllers\Api\ExpenseController::class, 'getCategories']);
-    Route::post('/expenses', [\App\Http\Controllers\Api\ExpenseController::class, 'store']);
-    Route::put('/expenses/{id}', [\App\Http\Controllers\Api\ExpenseController::class, 'update']);
-    Route::delete('/expenses/{id}', [\App\Http\Controllers\Api\ExpenseController::class, 'destroy']);
+    Route::get('/expenses', [\App\Http\Controllers\Api\ExpenseController::class, 'index'])->middleware('perm:manage expense');
+    Route::get('/expenses/categories', [\App\Http\Controllers\Api\ExpenseController::class, 'getCategories'])->middleware('perm:manage expense,create expense,edit expense');
+    Route::post('/expenses', [\App\Http\Controllers\Api\ExpenseController::class, 'store'])->middleware('perm:create expense');
+    Route::put('/expenses/{id}', [\App\Http\Controllers\Api\ExpenseController::class, 'update'])->middleware('perm:edit expense');
+    Route::delete('/expenses/{id}', [\App\Http\Controllers\Api\ExpenseController::class, 'destroy'])->middleware('perm:delete expense');
 
     // Invoice Routes
-    Route::get('/invoices', [\App\Http\Controllers\Api\InvoiceController::class, 'index']);
-    Route::post('/invoices', [\App\Http\Controllers\Api\InvoiceController::class, 'store']);
-    Route::get('/invoices/{id}', [\App\Http\Controllers\Api\InvoiceController::class, 'show']);
-    Route::put('/invoices/{id}', [\App\Http\Controllers\Api\InvoiceController::class, 'update']);
-    Route::delete('/invoices/{id}', [\App\Http\Controllers\Api\InvoiceController::class, 'destroy']);
-    Route::get('/invoices/{id}/receipt', [\App\Http\Controllers\Api\InvoiceController::class, 'receipt'])->name('api.receipt');
+    Route::get('/invoices', [\App\Http\Controllers\Api\InvoiceController::class, 'index'])->middleware('perm:manage invoice');
+    Route::post('/invoices', [\App\Http\Controllers\Api\InvoiceController::class, 'store'])->middleware('perm:create invoice');
+    Route::get('/invoices/{id}', [\App\Http\Controllers\Api\InvoiceController::class, 'show'])->middleware('perm:manage invoice,show invoice');
+    Route::put('/invoices/{id}', [\App\Http\Controllers\Api\InvoiceController::class, 'update'])->middleware('perm:edit invoice');
+    Route::delete('/invoices/{id}', [\App\Http\Controllers\Api\InvoiceController::class, 'destroy'])->middleware('perm:delete invoice');
+    Route::get('/invoices/{id}/receipt', [\App\Http\Controllers\Api\InvoiceController::class, 'receipt'])->name('api.receipt')->middleware('perm:manage invoice,show invoice');
     
     // Invoice Items & Payments
-    Route::post('/invoices/{id}/items', [\App\Http\Controllers\Api\InvoiceController::class, 'invoiceItemStore']);
-    Route::delete('/invoices/{invoice_id}/items/{id}', [\App\Http\Controllers\Api\InvoiceController::class, 'invoiceItemDestroy']);
-    Route::post('/invoices/{id}/payments', [\App\Http\Controllers\Api\InvoiceController::class, 'invoicePaymentStore']);
-    Route::delete('/invoices/{invoice_id}/payments/{id}', [\App\Http\Controllers\Api\InvoiceController::class, 'invoicePaymentDestroy']);
+    Route::post('/invoices/{id}/items', [\App\Http\Controllers\Api\InvoiceController::class, 'invoiceItemStore'])->middleware('perm:create invoice item');
+    Route::delete('/invoices/{invoice_id}/items/{id}', [\App\Http\Controllers\Api\InvoiceController::class, 'invoiceItemDestroy'])->middleware('perm:delete invoice item');
+    Route::post('/invoices/{id}/payments', [\App\Http\Controllers\Api\InvoiceController::class, 'invoicePaymentStore'])->middleware('perm:create invoice payment');
+    Route::delete('/invoices/{invoice_id}/payments/{id}', [\App\Http\Controllers\Api\InvoiceController::class, 'invoicePaymentDestroy'])->middleware('perm:delete invoice payment');
 
     // Customer Routes
-    Route::get('/customers', [\App\Http\Controllers\Api\CustomerController::class, 'index']);
-    Route::get('/customers/{id}', [\App\Http\Controllers\Api\CustomerController::class, 'show']);
-    Route::post('/customers', [\App\Http\Controllers\Api\CustomerController::class, 'store']);
-    Route::put('/customers/{id}', [\App\Http\Controllers\Api\CustomerController::class, 'update']);
-    Route::delete('/customers/{id}', [\App\Http\Controllers\Api\CustomerController::class, 'destroy']);
+    Route::get('/customers', [\App\Http\Controllers\Api\CustomerController::class, 'index'])->middleware('perm:manage customer');
+    Route::get('/customers/{id}', [\App\Http\Controllers\Api\CustomerController::class, 'show'])->middleware('perm:manage customer,show customer');
+    Route::post('/customers', [\App\Http\Controllers\Api\CustomerController::class, 'store'])->middleware(['perm:create customer', 'plan.limit:customer']);
+    Route::put('/customers/{id}', [\App\Http\Controllers\Api\CustomerController::class, 'update'])->middleware('perm:edit customer');
+    Route::delete('/customers/{id}', [\App\Http\Controllers\Api\CustomerController::class, 'destroy'])->middleware('perm:delete customer');
 
     // Cloth Type Routes
     Route::get('/cloth-types', [\App\Http\Controllers\Api\ClothTypeController::class, 'index']);
-    Route::post('/cloth-types', [\App\Http\Controllers\Api\ClothTypeController::class, 'store']);
+    Route::post('/cloth-types', [\App\Http\Controllers\Api\ClothTypeController::class, 'store'])->middleware(['perm:create cloth type', 'plan.limit:cloth_type']);
     Route::get('/cloth-types/{id}', [\App\Http\Controllers\Api\ClothTypeController::class, 'show'])->whereNumber('id');
-    Route::put('/cloth-types/{id}', [\App\Http\Controllers\Api\ClothTypeController::class, 'update']);
-    Route::delete('/cloth-types/{id}', [\App\Http\Controllers\Api\ClothTypeController::class, 'destroy']);
+    Route::put('/cloth-types/{id}', [\App\Http\Controllers\Api\ClothTypeController::class, 'update'])->middleware('perm:edit cloth type');
+    Route::delete('/cloth-types/{id}', [\App\Http\Controllers\Api\ClothTypeController::class, 'destroy'])->middleware('perm:delete cloth type');
     
     // Notice Board Routes
-    Route::get('/notes', [\App\Http\Controllers\Api\NoticeBoardController::class, 'index']);
-    Route::post('/notes', [\App\Http\Controllers\Api\NoticeBoardController::class, 'store']);
-    Route::put('/notes/{id}', [\App\Http\Controllers\Api\NoticeBoardController::class, 'update']);
-    Route::delete('/notes/{id}', [\App\Http\Controllers\Api\NoticeBoardController::class, 'destroy']);
+    Route::get('/notes', [\App\Http\Controllers\Api\NoticeBoardController::class, 'index'])->middleware('perm:manage note');
+    Route::post('/notes', [\App\Http\Controllers\Api\NoticeBoardController::class, 'store'])->middleware('perm:create note');
+    Route::put('/notes/{id}', [\App\Http\Controllers\Api\NoticeBoardController::class, 'update'])->middleware('perm:edit note');
+    Route::delete('/notes/{id}', [\App\Http\Controllers\Api\NoticeBoardController::class, 'destroy'])->middleware('perm:delete note');
     
     // Report Routes
     // Reports
-    Route::get('/reports/yearly-profit-loss', [\App\Http\Controllers\Api\ReportController::class, 'getYearlyProfitLoss']);
-    Route::get('/reports/orders', [\App\Http\Controllers\Api\ReportController::class, 'getOrderReport']);
-    Route::get('/reports/income', [\App\Http\Controllers\Api\ReportController::class, 'getIncomeReport']);
-    Route::get('/reports/expense', [\App\Http\Controllers\Api\ReportController::class, 'getExpenseReport']);
-    Route::get('/reports/export-pdf', [\App\Http\Controllers\Api\ReportController::class, 'exportPdf']);
-    Route::get('/reports/export-csv', [\App\Http\Controllers\Api\ReportController::class, 'exportCsv']);
+    Route::get('/reports/yearly-profit-loss', [\App\Http\Controllers\Api\ReportController::class, 'getYearlyProfitLoss'])->middleware('perm:manage profit loss report');
+    Route::get('/reports/orders', [\App\Http\Controllers\Api\ReportController::class, 'getOrderReport'])->middleware('perm:manage order report');
+    Route::get('/reports/income', [\App\Http\Controllers\Api\ReportController::class, 'getIncomeReport'])->middleware('perm:manage income report');
+    Route::get('/reports/expense', [\App\Http\Controllers\Api\ReportController::class, 'getExpenseReport'])->middleware('perm:manage expense report');
+    Route::get('/reports/export-pdf', [\App\Http\Controllers\Api\ReportController::class, 'exportPdf'])->middleware('perm:manage order report,manage income report,manage expense report,manage profit loss report');
+    Route::get('/reports/export-csv', [\App\Http\Controllers\Api\ReportController::class, 'exportCsv'])->middleware('perm:manage order report,manage income report,manage expense report,manage profit loss report');
 
     // Subscription Routes
     Route::get('/subscriptions', [\App\Http\Controllers\Api\SubscriptionController::class, 'index']);
@@ -730,39 +760,41 @@ Route::middleware(['auth:sanctum', 'customer.restrict'])->group(function () {
     Route::delete('/user-management/logged-history/{id}', [\App\Http\Controllers\Api\UserManagementController::class, 'destroyLoggedHistory']);
 
     Route::get('/user', function (Request $request) {
-        return $request->user();
+        $user = $request->user();
+        // Same shape as before (the serialized user) plus the role/permissions used for custom-role menus.
+        return response()->json(array_merge($user->toArray(), $user->apiAccessPayload()));
     });
 
     // Production & Kanban Routes
-    Route::get('/production/kanban', [\App\Http\Controllers\Api\ProductionController::class, 'kanban']);
-    Route::post('/production/stage-update', [\App\Http\Controllers\Api\ProductionController::class, 'updateStage']);
+    Route::get('/production/kanban', [\App\Http\Controllers\Api\ProductionController::class, 'kanban'])->middleware('perm:manage order');
+    Route::post('/production/stage-update', [\App\Http\Controllers\Api\ProductionController::class, 'updateStage'])->middleware('perm:edit order');
     Route::get('/production/assignments', [\App\Http\Controllers\Api\ProductionController::class, 'assignments']);
-    Route::post('/production/assign', [\App\Http\Controllers\Api\ProductionController::class, 'assign']);
+    Route::post('/production/assign', [\App\Http\Controllers\Api\ProductionController::class, 'assign'])->middleware('perm:edit order');
     Route::post('/production/assignments/{id}/status', [\App\Http\Controllers\Api\ProductionController::class, 'updateAssignmentStatus']);
 
     // Materials / Inventory Routes
-    Route::get('/materials', [\App\Http\Controllers\Api\MaterialController::class, 'index']);
-    Route::post('/materials', [\App\Http\Controllers\Api\MaterialController::class, 'store']);
-    Route::get('/materials/{id}', [\App\Http\Controllers\Api\MaterialController::class, 'show']);
-    Route::put('/materials/{id}', [\App\Http\Controllers\Api\MaterialController::class, 'update']);
-    Route::delete('/materials/{id}', [\App\Http\Controllers\Api\MaterialController::class, 'destroy']);
-    Route::post('/materials/{id}/restock', [\App\Http\Controllers\Api\MaterialController::class, 'restock']);
+    Route::get('/materials', [\App\Http\Controllers\Api\MaterialController::class, 'index'])->middleware('perm:manage order,manage invoice,type=manager');
+    Route::post('/materials', [\App\Http\Controllers\Api\MaterialController::class, 'store'])->middleware('perm:type=manager');
+    Route::get('/materials/{id}', [\App\Http\Controllers\Api\MaterialController::class, 'show'])->middleware('perm:manage order,manage invoice,type=manager');
+    Route::put('/materials/{id}', [\App\Http\Controllers\Api\MaterialController::class, 'update'])->middleware('perm:type=manager');
+    Route::delete('/materials/{id}', [\App\Http\Controllers\Api\MaterialController::class, 'destroy'])->middleware('perm:type=manager');
+    Route::post('/materials/{id}/restock', [\App\Http\Controllers\Api\MaterialController::class, 'restock'])->middleware('perm:type=manager');
 
     // Supplier Directory Routes
-    Route::get('/suppliers', [\App\Http\Controllers\Api\SupplierController::class, 'index']);
-    Route::post('/suppliers', [\App\Http\Controllers\Api\SupplierController::class, 'store']);
-    Route::get('/suppliers/{id}', [\App\Http\Controllers\Api\SupplierController::class, 'show']);
-    Route::put('/suppliers/{id}', [\App\Http\Controllers\Api\SupplierController::class, 'update']);
-    Route::delete('/suppliers/{id}', [\App\Http\Controllers\Api\SupplierController::class, 'destroy']);
+    Route::get('/suppliers', [\App\Http\Controllers\Api\SupplierController::class, 'index'])->middleware('perm:type=manager');
+    Route::post('/suppliers', [\App\Http\Controllers\Api\SupplierController::class, 'store'])->middleware('perm:type=manager');
+    Route::get('/suppliers/{id}', [\App\Http\Controllers\Api\SupplierController::class, 'show'])->middleware('perm:type=manager');
+    Route::put('/suppliers/{id}', [\App\Http\Controllers\Api\SupplierController::class, 'update'])->middleware('perm:type=manager');
+    Route::delete('/suppliers/{id}', [\App\Http\Controllers\Api\SupplierController::class, 'destroy'])->middleware('perm:type=manager');
 
     // POS Routes
-    Route::get('/pos/catalog', [\App\Http\Controllers\Api\PosController::class, 'catalog']);
-    Route::get('/pos/queue', [\App\Http\Controllers\Api\PosController::class, 'queue']);
-    Route::get('/pos/history', [\App\Http\Controllers\Api\PosController::class, 'history']);
-    Route::post('/pos/store', [\App\Http\Controllers\Api\PosController::class, 'store']);
+    Route::get('/pos/catalog', [\App\Http\Controllers\Api\PosController::class, 'catalog'])->middleware('perm:manage invoice,create invoice');
+    Route::get('/pos/queue', [\App\Http\Controllers\Api\PosController::class, 'queue'])->middleware('perm:manage invoice,create invoice');
+    Route::get('/pos/history', [\App\Http\Controllers\Api\PosController::class, 'history'])->middleware('perm:manage invoice');
+    Route::post('/pos/store', [\App\Http\Controllers\Api\PosController::class, 'store'])->middleware('perm:create invoice');
 
     // Financial Analytics Route
-    Route::get('/financials/analytics', [\App\Http\Controllers\Api\FinancialAnalyticsController::class, 'index']);
+    Route::get('/financials/analytics', [\App\Http\Controllers\Api\FinancialAnalyticsController::class, 'index'])->middleware('perm:manage profit loss report,manage income report');
 
     // Measurement History Route
     Route::get('/customers/{id}/measurement-history', function ($id) {
@@ -779,7 +811,7 @@ Route::middleware(['auth:sanctum', 'customer.restrict'])->group(function () {
                 ];
             });
         return response()->json(['success' => true, 'history' => $histories]);
-    });
+    })->middleware('perm:manage customer,show customer,manage measurement');
 
     // Settings Routes
     Route::get('/settings', [\App\Http\Controllers\Api\SettingController::class, 'index']);
@@ -787,9 +819,9 @@ Route::middleware(['auth:sanctum', 'customer.restrict'])->group(function () {
 
     // Production Stage Configuration Routes
     Route::get('/production-stages', [\App\Http\Controllers\Api\ProductionStageController::class, 'index']);
-    Route::post('/production-stages', [\App\Http\Controllers\Api\ProductionStageController::class, 'store']);
-    Route::put('/production-stages/{id}', [\App\Http\Controllers\Api\ProductionStageController::class, 'update']);
-    Route::delete('/production-stages/{id}', [\App\Http\Controllers\Api\ProductionStageController::class, 'destroy']);
+    Route::post('/production-stages', [\App\Http\Controllers\Api\ProductionStageController::class, 'store'])->middleware('perm:type=manager');
+    Route::put('/production-stages/{id}', [\App\Http\Controllers\Api\ProductionStageController::class, 'update'])->middleware('perm:type=manager');
+    Route::delete('/production-stages/{id}', [\App\Http\Controllers\Api\ProductionStageController::class, 'destroy'])->middleware('perm:type=manager');
 
     // Notification Center Routes
     Route::get('/notifications', [\App\Http\Controllers\Api\NotificationController::class, 'index']);
@@ -801,22 +833,22 @@ Route::middleware(['auth:sanctum', 'customer.restrict'])->group(function () {
 
 
     // Expense Categories Routes
-    Route::get('/expense-categories', [\App\Http\Controllers\Api\ExpenseCategoryController::class, 'index']);
-    Route::post('/expense-categories', [\App\Http\Controllers\Api\ExpenseCategoryController::class, 'store']);
-    Route::put('/expense-categories/{id}', [\App\Http\Controllers\Api\ExpenseCategoryController::class, 'update']);
-    Route::delete('/expense-categories/{id}', [\App\Http\Controllers\Api\ExpenseCategoryController::class, 'destroy']);
+    Route::get('/expense-categories', [\App\Http\Controllers\Api\ExpenseCategoryController::class, 'index'])->middleware('perm:manage expense,manage expense category');
+    Route::post('/expense-categories', [\App\Http\Controllers\Api\ExpenseCategoryController::class, 'store'])->middleware('perm:create expense category,craete expense category');
+    Route::put('/expense-categories/{id}', [\App\Http\Controllers\Api\ExpenseCategoryController::class, 'update'])->middleware('perm:edit expense category');
+    Route::delete('/expense-categories/{id}', [\App\Http\Controllers\Api\ExpenseCategoryController::class, 'destroy'])->middleware('perm:delete expense category');
 
     // Measurement Units Routes
     Route::get('/measurement-units', [\App\Http\Controllers\Api\MeasurementUnitController::class, 'index']);
-    Route::post('/measurement-units', [\App\Http\Controllers\Api\MeasurementUnitController::class, 'store']);
-    Route::put('/measurement-units/{id}', [\App\Http\Controllers\Api\MeasurementUnitController::class, 'update']);
-    Route::delete('/measurement-units/{id}', [\App\Http\Controllers\Api\MeasurementUnitController::class, 'destroy']);
+    Route::post('/measurement-units', [\App\Http\Controllers\Api\MeasurementUnitController::class, 'store'])->middleware('perm:create measurement unit');
+    Route::put('/measurement-units/{id}', [\App\Http\Controllers\Api\MeasurementUnitController::class, 'update'])->middleware('perm:edit measurement unit');
+    Route::delete('/measurement-units/{id}', [\App\Http\Controllers\Api\MeasurementUnitController::class, 'destroy'])->middleware('perm:delete measurement unit');
 
     // Tax Rates Routes
     Route::get('/taxes', [\App\Http\Controllers\Api\TaxController::class, 'index']);
-    Route::post('/taxes', [\App\Http\Controllers\Api\TaxController::class, 'store']);
-    Route::put('/taxes/{id}', [\App\Http\Controllers\Api\TaxController::class, 'update']);
-    Route::delete('/taxes/{id}', [\App\Http\Controllers\Api\TaxController::class, 'destroy']);
+    Route::post('/taxes', [\App\Http\Controllers\Api\TaxController::class, 'store'])->middleware('perm:create tax');
+    Route::put('/taxes/{id}', [\App\Http\Controllers\Api\TaxController::class, 'update'])->middleware('perm:edit tax');
+    Route::delete('/taxes/{id}', [\App\Http\Controllers\Api\TaxController::class, 'destroy'])->middleware('perm:delete tax');
 
     // Support Tickets / Helpdesk Routes
     Route::get('/support-tickets', [\App\Http\Controllers\Api\SupportController::class, 'index']);
@@ -826,7 +858,7 @@ Route::middleware(['auth:sanctum', 'customer.restrict'])->group(function () {
 
     // QR Code & Garment Tag Scanning Routes
     Route::get('/qr/{code}', [\App\Http\Controllers\Api\QrCodeController::class, 'generateSvg']);
-    Route::post('/orders/scan', [\App\Http\Controllers\Api\QrCodeController::class, 'scan']);
+    Route::post('/orders/scan', [\App\Http\Controllers\Api\QrCodeController::class, 'scan'])->middleware('perm:manage order');
 
     // WhatsApp & Twilio SMS Automation Routes
     Route::get('/whatsapp/settings', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'getSettings']);
@@ -834,25 +866,25 @@ Route::middleware(['auth:sanctum', 'customer.restrict'])->group(function () {
     Route::post('/whatsapp/send-notification', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'sendCustomNotification']);
 
     // Tailor Ledger & Payout Settlement Routes
-    Route::get('/tailor-ledger', [\App\Http\Controllers\Api\TailorLedgerController::class, 'index']);
-    Route::post('/tailor-ledger/advance', [\App\Http\Controllers\Api\TailorLedgerController::class, 'recordAdvance']);
-    Route::post('/tailor-ledger/settle', [\App\Http\Controllers\Api\TailorLedgerController::class, 'processSettlement']);
+    Route::get('/tailor-ledger', [\App\Http\Controllers\Api\TailorLedgerController::class, 'index'])->middleware('perm:manage user');
+    Route::post('/tailor-ledger/advance', [\App\Http\Controllers\Api\TailorLedgerController::class, 'recordAdvance'])->middleware('perm:manage user');
+    Route::post('/tailor-ledger/settle', [\App\Http\Controllers\Api\TailorLedgerController::class, 'processSettlement'])->middleware('perm:manage user');
 
     // Fitting & Trial Appointment Routes
-    Route::get('/appointments', [\App\Http\Controllers\Api\AppointmentController::class, 'index']);
-    Route::post('/appointments', [\App\Http\Controllers\Api\AppointmentController::class, 'store']);
-    Route::put('/appointments/{id}/status', [\App\Http\Controllers\Api\AppointmentController::class, 'updateStatus']);
+    Route::get('/appointments', [\App\Http\Controllers\Api\AppointmentController::class, 'index'])->middleware('perm:manage customer');
+    Route::post('/appointments', [\App\Http\Controllers\Api\AppointmentController::class, 'store'])->middleware('perm:manage customer');
+    Route::put('/appointments/{id}/status', [\App\Http\Controllers\Api\AppointmentController::class, 'updateStatus'])->middleware('perm:manage customer');
 
     // Multi-Store Branch Routes
     Route::get('/branches', [\App\Http\Controllers\Api\BranchController::class, 'index']);
-    Route::post('/branches', [\App\Http\Controllers\Api\BranchController::class, 'store']);
-    Route::put('/branches/{id}', [\App\Http\Controllers\Api\BranchController::class, 'update'])->whereNumber('id');
+    Route::post('/branches', [\App\Http\Controllers\Api\BranchController::class, 'store'])->middleware('perm:type=manager');
+    Route::put('/branches/{id}', [\App\Http\Controllers\Api\BranchController::class, 'update'])->whereNumber('id')->middleware('perm:type=manager');
     // "switch" must be registered before the POST /branches/{id} update alias (and {id} is numeric-only).
     Route::post('/branches/switch', [\App\Http\Controllers\Api\BranchController::class, 'switchBranch']);
-    Route::post('/branches/{id}', [\App\Http\Controllers\Api\BranchController::class, 'update'])->whereNumber('id');
-    Route::post('/branches/{id}/toggle-status', [\App\Http\Controllers\Api\BranchController::class, 'toggleStatus']);
-    Route::delete('/branches/{id}', [\App\Http\Controllers\Api\BranchController::class, 'destroy']);
-    Route::post('/branches/{id}/delete', [\App\Http\Controllers\Api\BranchController::class, 'destroy']);
+    Route::post('/branches/{id}', [\App\Http\Controllers\Api\BranchController::class, 'update'])->whereNumber('id')->middleware('perm:type=manager');
+    Route::post('/branches/{id}/toggle-status', [\App\Http\Controllers\Api\BranchController::class, 'toggleStatus'])->middleware('perm:type=manager');
+    Route::delete('/branches/{id}', [\App\Http\Controllers\Api\BranchController::class, 'destroy'])->middleware('perm:type=manager');
+    Route::post('/branches/{id}/delete', [\App\Http\Controllers\Api\BranchController::class, 'destroy'])->middleware('perm:type=manager');
 
     // WebSocket / Pusher Broadcast Config & Channel Authentication
     Route::get('/broadcasting/config', function () {
@@ -873,4 +905,5 @@ Route::middleware(['auth:sanctum', 'customer.restrict'])->group(function () {
 });
 
 // Public WhatsApp Webhook Route
-Route::post('/webhooks/whatsapp', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'handleWebhook']);
+Route::get('/webhooks/whatsapp', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'verifyWebhook'])->middleware('throttle:30,1');
+Route::post('/webhooks/whatsapp', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'handleWebhook'])->middleware('throttle:120,1');

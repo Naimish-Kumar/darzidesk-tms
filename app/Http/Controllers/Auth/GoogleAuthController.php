@@ -192,12 +192,9 @@ class GoogleAuthController extends Controller
             }
 
             if ($user->subscription_expire_date !== null && date('Y-m-d') > $user->subscription_expire_date) {
-                if (function_exists('assignSubscription')) {
-                    assignSubscription(1);
-                }
                 return redirect()->intended(RouteServiceProvider::HOME)->with(
                     'error',
-                    __('Your subscription has ended, and access to premium features is now restricted. Please renew your plan.')
+                    __('Your subscription has expired. Renew your plan to add or change records; your data is still available to view.')
                 );
             }
         }

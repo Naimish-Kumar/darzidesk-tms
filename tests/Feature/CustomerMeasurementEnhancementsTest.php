@@ -7,10 +7,13 @@ use App\Models\Customer;
 use App\Models\Measurement;
 use App\Models\MeasurementHistory;
 use App\Models\Order;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class CustomerMeasurementEnhancementsTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_customer_model_supports_fitting_profile_attributes()
     {
         $customer = new Customer([
@@ -32,7 +35,8 @@ class CustomerMeasurementEnhancementsTest extends TestCase
         ]);
 
         $msg = WhatsAppService::getTrialReminderMessage($order);
-        $this->assertStringContainsString('#101', $msg);
+        $this->assertStringContainsString('ODR-000101', $msg);
+        $this->assertStringNotContainsString('##', $msg);
 
         $url = WhatsAppService::generateClickToChatUrl('+15551234567', $msg);
         $this->assertStringContainsString('wa.me/15551234567', $url);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\PaginatesResponses;
 use App\Http\Controllers\Api\Concerns\ShopRecords;
 use App\Http\Controllers\Controller;
 use App\Models\ClothType;
@@ -10,12 +11,14 @@ use App\Models\InvoiceItem;
 use App\Models\InvoicePayment;
 use App\Models\Material;
 use App\Models\User;
+use App\Services\DocumentNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class PosController extends Controller
 {
     use ShopRecords;
+    use PaginatesResponses;
 
     /**
      * Get unified POS product catalog (garment services & fabrics/materials)
@@ -62,12 +65,15 @@ class PosController extends Controller
             return response()->json([
                 'success' => true,
                 'catalog' => $catalog,
+                'data' => $catalog,
+                'currency_symbol' => $this->currencySymbol(),
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to fetch catalog: ' . $e->getMessage(),
                 'catalog' => [],
+                'data' => [],
             ], 500);
         }
     }
@@ -105,12 +111,15 @@ class PosController extends Controller
             return response()->json([
                 'success' => true,
                 'queue' => $queue,
+                'data' => $queue,
+                'currency_symbol' => $this->currencySymbol(),
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to fetch queue: ' . $e->getMessage(),
                 'queue' => [],
+                'data' => [],
             ], 500);
         }
     }
@@ -122,11 +131,16 @@ class PosController extends Controller
     {
         try {
             $parentId = parentId();
-            $invoices = Invoice::with(['customers', 'items.clothTypes', 'payments'])
+            $query = Invoice::with(['customers', 'items.clothTypes', 'payments'])
                 ->where('parent_id', $parentId)
-                ->orderBy('id', 'desc')
-                ->take(50)
-                ->get();
+                ->orderBy('id', 'desc');
+            // Without ?page the latest 50 sales are returned (as before); with ?page the full history pages.
+            if ($this->wantsPagination()) {
+                [$invoices, $meta] = $this->fetchList($query);
+            } else {
+                $invoices = $query->take(50)->get();
+                $meta = null;
+            }
 
             $history = $invoices->map(function ($inv) {
                 $total = round((float) $inv->getInvoiceTotalAmount(), 2);
@@ -151,15 +165,13 @@ class PosController extends Controller
                 ];
             });
 
-            return response()->json([
-                'success' => true,
-                'history' => $history,
-            ]);
+            return $this->listResponse($history, $meta, 'history', ['currency_symbol' => $this->currencySymbol()]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to fetch transaction history: ' . $e->getMessage(),
                 'history' => [],
+                'data' => [],
             ], 500);
         }
     }
@@ -238,58 +250,59 @@ class PosController extends Controller
         $paymentMethod = $request->payment_method ?: 'Cash';
 
         try {
-            DB::beginTransaction();
+            // Number allocation and every insert of the sale share one transaction (DocumentNumber
+            // locks the shop row so two terminals can't take the same invoice number).
+            $invoice = DocumentNumber::createInvoice($shopId, function (int $number) use ($shopId, $customer, $status, $lines, $discount, $paidAmount, $paymentMethod) {
+                $invoice = new Invoice();
+                $invoice->invoice_id = $number;
+                $invoice->customer_id = $customer ? $customer->id : 0;
+                $invoice->invoice_date = now()->format('Y-m-d');
+                $invoice->due_date = now()->addDays(14)->format('Y-m-d');
+                $invoice->status = $status;
+                $invoice->parent_id = $shopId;
+                $invoice->save();
 
-            $invoice = new Invoice();
-            $invoice->invoice_id = $this->nextInvoiceNumber($shopId);
-            $invoice->customer_id = $customer ? $customer->id : 0;
-            $invoice->invoice_date = now()->format('Y-m-d');
-            $invoice->due_date = now()->addDays(14)->format('Y-m-d');
-            $invoice->status = $status;
-            $invoice->parent_id = $shopId;
-            $invoice->save();
+                foreach ($lines as $line) {
+                    $invoiceItem = new InvoiceItem();
+                    $invoiceItem->invoice_id = $invoice->id;
+                    $invoiceItem->cloth_type_id = $line['cloth_type_id'];
+                    $invoiceItem->quantity = $line['quantity'];
+                    $invoiceItem->amount = $line['amount'];
+                    $invoiceItem->tax = null; // POS prices are final (tax inclusive)
+                    $invoiceItem->note = $line['note'];
+                    $invoiceItem->parent_id = $shopId;
+                    $invoiceItem->save();
+                }
 
-            foreach ($lines as $line) {
-                $invoiceItem = new InvoiceItem();
-                $invoiceItem->invoice_id = $invoice->id;
-                $invoiceItem->cloth_type_id = $line['cloth_type_id'];
-                $invoiceItem->quantity = $line['quantity'];
-                $invoiceItem->amount = $line['amount'];
-                $invoiceItem->tax = null; // POS prices are final (tax inclusive)
-                $invoiceItem->note = $line['note'];
-                $invoiceItem->parent_id = $shopId;
-                $invoiceItem->save();
-            }
+                // invoice_items has no discount column: a negative line keeps the invoice total right.
+                if ($discount > 0) {
+                    $discountItem = new InvoiceItem();
+                    $discountItem->invoice_id = $invoice->id;
+                    $discountItem->cloth_type_id = 0;
+                    $discountItem->quantity = 1;
+                    $discountItem->amount = -round($discount, 2);
+                    $discountItem->tax = null;
+                    $discountItem->note = 'Discount';
+                    $discountItem->parent_id = $shopId;
+                    $discountItem->save();
+                }
 
-            // invoice_items has no discount column: a negative line keeps the invoice total right.
-            if ($discount > 0) {
-                $discountItem = new InvoiceItem();
-                $discountItem->invoice_id = $invoice->id;
-                $discountItem->cloth_type_id = 0;
-                $discountItem->quantity = 1;
-                $discountItem->amount = -round($discount, 2);
-                $discountItem->tax = null;
-                $discountItem->note = 'Discount';
-                $discountItem->parent_id = $shopId;
-                $discountItem->save();
-            }
+                if ($paidAmount > 0) {
+                    $payment = new InvoicePayment();
+                    $payment->invoice_id = $invoice->id;
+                    $payment->transaction_id = 'POS-' . $invoice->id . '-' . substr(md5(uniqid('', true)), 0, 8);
+                    $payment->payment_type = $paymentMethod;
+                    $payment->amount = $paidAmount;
+                    $payment->payment_date = now()->format('Y-m-d');
+                    $payment->notes = 'POS Terminal Sale Payment';
+                    $payment->payment_status = 'Success';
+                    $payment->parent_id = $shopId;
+                    $payment->save();
+                }
 
-            if ($paidAmount > 0) {
-                $payment = new InvoicePayment();
-                $payment->invoice_id = $invoice->id;
-                $payment->transaction_id = 'POS-' . $invoice->id . '-' . substr(md5(uniqid('', true)), 0, 8);
-                $payment->payment_type = $paymentMethod;
-                $payment->amount = $paidAmount;
-                $payment->payment_date = now()->format('Y-m-d');
-                $payment->notes = 'POS Terminal Sale Payment';
-                $payment->payment_status = 'Success';
-                $payment->parent_id = $shopId;
-                $payment->save();
-            }
-
-            DB::commit();
+                return $invoice;
+            });
         } catch (\Exception $e) {
-            DB::rollBack();
             \Log::error('POS checkout failed: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
@@ -316,6 +329,7 @@ class PosController extends Controller
             'success' => true,
             'message' => 'POS Checkout completed successfully',
             'invoice_id' => $invoice->id,
+            'currency_symbol' => $this->currencySymbol(),
             'transaction' => [
                 'id' => $invoice->id,
                 'invoice_id' => $invoice->invoice_id,

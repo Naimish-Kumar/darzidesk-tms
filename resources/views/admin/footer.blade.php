@@ -456,13 +456,13 @@
 </script>
 @if ($statusMessage = Session::get('success'))
     <script>
-        notifier.show('Success!', '{!! $statusMessage !!}', 'success',
+        notifier.show('Success!', {!! json_encode(e($statusMessage), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}, 'success',
             successImg, 4000);
     </script>
 @endif
 @if ($statusMessage = Session::get('error'))
     <script>
-        notifier.show('Error!', '{!! $statusMessage !!}', 'error',
+        notifier.show('Error!', {!! json_encode(e($statusMessage), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}, 'error',
             errorImg, 4000);
     </script>
 @endif

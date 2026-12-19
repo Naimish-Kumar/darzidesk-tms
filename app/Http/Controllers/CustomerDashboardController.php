@@ -115,19 +115,14 @@ class CustomerDashboardController extends Controller
         $userId = Auth::user()->id;
 
         if (!empty($searchQuery)) {
-            $cleanQuery = trim(str_ireplace(['#', 'ORD-', 'ord-'], '', $searchQuery));
-
-            $order = Order::where(function ($q) use ($searchQuery, $cleanQuery) {
-                $q->where('tracking_token', $searchQuery)
-                  ->orWhere('order_id', $searchQuery)
-                  ->orWhere('order_id', $cleanQuery)
-                  ->orWhere('id', $cleanQuery);
-            })
-            ->with(['customers', 'clothTypes', 'productionStage', 'invoices'])
-            ->first();
+            // Only the customer's own orders, and only by the unguessable tracking token.
+            $order = Order::where('customer_id', $userId)
+                ->where('tracking_token', trim((string) $searchQuery))
+                ->with(['customers', 'clothTypes', 'productionStage', 'invoices'])
+                ->first();
 
             if (!$order) {
-                $searchError = __('No tailoring order found matching code: ') . $searchQuery;
+                $searchError = __('No tailoring order found for this tracking code.');
             }
         } else {
             // Default to the customer's most recent active order if available
@@ -135,9 +130,9 @@ class CustomerDashboardController extends Controller
                 ->with(['customers', 'clothTypes', 'productionStage', 'invoices'])
                 ->orderBy('id', 'desc')
                 ->first();
-            
+
             if ($order) {
-                $searchQuery = orderPrefix() . $order->order_id;
+                $searchQuery = $order->tracking_token;
             }
         }
 

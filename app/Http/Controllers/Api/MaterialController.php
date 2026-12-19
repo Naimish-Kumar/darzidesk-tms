@@ -2,18 +2,19 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\PaginatesResponses;
 use App\Http\Controllers\Controller;
 use App\Models\Material;
 use Illuminate\Http\Request;
 
 class MaterialController extends Controller
 {
+    use PaginatesResponses;
+
     public function index()
     {
         $parentId = parentId();
-        $materials = Material::where('parent_id', $parentId)
-            ->orderBy('name')
-            ->get();
+        [$materials, $meta] = $this->fetchList(Material::where('parent_id', $parentId)->orderBy('name')->orderBy('id'));
 
         $formatted = $materials->map(function ($m) {
             return [
@@ -26,16 +27,14 @@ class MaterialController extends Controller
                 'quantity' => (float) ($m->quantity ?? 0),
                 'unit' => $m->unit ?? 'Units',
                 'cost_per_unit' => (float) ($m->unit_cost ?? $m->cost_per_unit ?? 0),
+                'cost_per_unit_value' => $this->moneyValue($m->unit_cost ?? $m->cost_per_unit ?? 0),
                 'reorder_level' => (float) ($m->reorder_level ?? 10),
                 'is_low' => ($m->quantity ?? 0) <= ($m->reorder_level ?? 10),
                 'supplier' => $m->description ?? 'Standard Supplier',
             ];
         });
 
-        return response()->json([
-            'success' => true,
-            'materials' => $formatted,
-        ]);
+        return $this->listResponse($formatted, $meta, 'materials', ['currency_symbol' => $this->currencySymbol()]);
     }
 
     public function store(Request $request)

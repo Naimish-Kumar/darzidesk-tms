@@ -17,7 +17,7 @@
 
 @push('script-page')
     <script>
-        var eventData = {!! json_encode($eventData) !!};
+        var eventData = {!! json_encode($eventData, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!};
     </script>
     <script src="{{ asset('assets/js/plugins/index.global.min.js') }}"></script>
     <script src="{{ asset('assets/js/pages/calendar.js') }}"></script>

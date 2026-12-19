@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\PaginatesResponses;
 use App\Http\Controllers\Controller;
 use App\Models\Support;
 use App\Models\SupportReply;
@@ -9,14 +10,15 @@ use Illuminate\Http\Request;
 
 class SupportController extends Controller
 {
+    use PaginatesResponses;
+
     public function index()
     {
         $parentId = parentId();
 
-        $tickets = Support::where('parent_id', $parentId)
+        [$tickets, $meta] = $this->fetchList(Support::where('parent_id', $parentId)
             ->with(['createdUser', 'assignUser'])
-            ->orderBy('id', 'desc')
-            ->get();
+            ->orderBy('id', 'desc'));
 
         $formatted = $tickets->map(function ($t) {
             return [
@@ -30,7 +32,7 @@ class SupportController extends Controller
             ];
         });
 
-        return response()->json(['success' => true, 'tickets' => $formatted]);
+        return $this->listResponse($formatted, $meta, 'tickets');
     }
 
     public function store(Request $request)

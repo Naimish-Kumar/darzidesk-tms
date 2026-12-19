@@ -20,25 +20,29 @@ class TailorLedgerController extends Controller
             ->whereIn('type', ['employee', 'worker', 'tailor'])
             ->get();
 
+        // Totals per tailor in three grouped queries (not three queries per tailor).
+        $tailorIds = $tailors->pluck('id');
+        $earningsByTailor = ProductionAssignment::where('parent_id', $parentId)
+            ->whereIn('worker_id', $tailorIds)
+            ->where('status', 'completed')
+            ->selectRaw('worker_id, SUM(piece_rate_pay) as total')
+            ->groupBy('worker_id')
+            ->pluck('total', 'worker_id');
+        $ledgerTotals = TailorLedger::where('parent_id', $parentId)
+            ->whereIn('tailor_id', $tailorIds)
+            ->whereIn('type', ['advance', 'settlement'])
+            ->selectRaw('tailor_id, type, SUM(amount) as total')
+            ->groupBy('tailor_id', 'type')
+            ->get()
+            ->groupBy('tailor_id');
+
         $summaries = [];
 
         foreach ($tailors as $tailor) {
-            // Calculate completed assignment earnings
-            $earnings = ProductionAssignment::where('parent_id', $parentId)
-                ->where('worker_id', $tailor->id)
-                ->where('status', 'completed')
-                ->sum('piece_rate_pay');
-
-            // Calculate recorded advances & settlements
-            $advances = TailorLedger::where('parent_id', $parentId)
-                ->where('tailor_id', $tailor->id)
-                ->where('type', 'advance')
-                ->sum('amount');
-
-            $settlements = TailorLedger::where('parent_id', $parentId)
-                ->where('tailor_id', $tailor->id)
-                ->where('type', 'settlement')
-                ->sum('amount');
+            $earnings = (float) ($earningsByTailor[$tailor->id] ?? 0);
+            $rows = $ledgerTotals->get($tailor->id, collect());
+            $advances = (float) optional($rows->firstWhere('type', 'advance'))->total;
+            $settlements = (float) optional($rows->firstWhere('type', 'settlement'))->total;
 
             $netPayable = max(0, $earnings - $advances - $settlements);
 
@@ -46,10 +50,10 @@ class TailorLedgerController extends Controller
                 'tailor_id' => $tailor->id,
                 'tailor_name' => $tailor->name,
                 'email' => $tailor->email,
-                'total_earnings' => (float) $earnings,
-                'total_advances' => (float) $advances,
-                'total_settlements' => (float) $settlements,
-                'net_payable' => (float) $netPayable,
+                'total_earnings' => round($earnings, 2),
+                'total_advances' => round($advances, 2),
+                'total_settlements' => round($settlements, 2),
+                'net_payable' => round($netPayable, 2),
             ];
         }
 
@@ -73,7 +77,9 @@ class TailorLedgerController extends Controller
         return response()->json([
             'success' => true,
             'tailor_summaries' => $summaries,
+            'data' => $summaries,
             'transactions' => $transactions,
+            'currency_symbol' => settings()['CURRENCY_SYMBOL'] ?? '₹',
         ]);
     }
 

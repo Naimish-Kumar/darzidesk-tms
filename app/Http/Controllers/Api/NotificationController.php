@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\PaginatesResponses;
 use App\Http\Controllers\Controller;
 use App\Models\Notification;
 use App\Models\User;
@@ -11,6 +12,8 @@ use Carbon\Carbon;
 
 class NotificationController extends Controller
 {
+    use PaginatesResponses;
+
     /**
      * Get in-app notifications for authenticated user
      */
@@ -18,24 +21,17 @@ class NotificationController extends Controller
     {
         $user = $request->user();
 
-        $notifications = Notification::where(function ($query) use ($user) {
-            $query->where('user_id', $user->id);
-            if ($user->parent_id && $user->parent_id > 0) {
-                $query->orWhere(function ($sub) use ($user) {
-                    $sub->where('parent_id', $user->parent_id)
-                        ->where(function ($q2) {
-                            $q2->whereNull('user_id')->orWhere('user_id', 0);
-                        });
-                });
-            } else {
-                $query->orWhere(function ($sub) {
-                    $sub->whereNull('user_id')->orWhere('user_id', 0);
-                });
-            }
-        })
-        ->orderBy('id', 'desc')
-        ->get()
-        ->map(function ($n) {
+        // Own notifications plus this shop's broadcasts; email templates and other users' rows never show.
+        $query = Notification::inboxOf($user, parentId())->orderBy('id', 'desc');
+
+        // Unread count covers every notification, not just the requested page.
+        $unreadCount = (clone $query)->where(function ($q) {
+            $q->whereNull('is_read')->orWhere('is_read', false);
+        })->count();
+
+        [$rows, $meta] = $this->fetchList($query);
+
+        $notifications = $rows->map(function ($n) {
             $createdAt = $n->created_at ? Carbon::parse($n->created_at) : null;
             $dateGroup = 'older';
             $timeFormatted = '';
@@ -71,13 +67,18 @@ class NotificationController extends Controller
             ];
         });
 
-        $unreadCount = $notifications->where('is_read', false)->count();
+        return $this->listResponse($notifications, $meta, 'notifications', ['unread_count' => $unreadCount]);
+    }
 
-        return response()->json([
-            'success' => true,
-            'unread_count' => $unreadCount,
-            'notifications' => $notifications,
-        ]);
+    /**
+     * A notification addressed to the current user. Broadcasts, templates and other users'
+     * notifications are never returned, so they cannot be marked or deleted from here.
+     */
+    private function ownNotification(Request $request, $id): ?Notification
+    {
+        return Notification::where('id', $id)
+            ->where('user_id', $request->user()->id)
+            ->first();
     }
 
     /**
@@ -87,12 +88,9 @@ class NotificationController extends Controller
     {
         $user = $request->user();
 
-        Notification::where(function ($query) use ($user) {
-            $query->where('user_id', $user->id);
-            if ($user->parent_id && $user->parent_id > 0) {
-                $query->orWhere('parent_id', $user->parent_id);
-            }
-        })->update(['is_read' => true]);
+        // Only rows addressed to this user: other users' notifications, shop broadcasts and
+        // email templates are never touched.
+        Notification::where('user_id', $user->id)->update(['is_read' => true]);
 
         return response()->json(['success' => true, 'message' => 'All notifications marked as read']);
     }
@@ -102,13 +100,13 @@ class NotificationController extends Controller
      */
     public function markAsRead(Request $request, $id)
     {
-        $user = $request->user();
-
-        $notification = Notification::find($id);
-        if ($notification) {
-            $notification->is_read = true;
-            $notification->save();
+        $notification = $this->ownNotification($request, $id);
+        if (!$notification) {
+            return response()->json(['success' => false, 'message' => 'Notification not found'], 404);
         }
+
+        $notification->is_read = true;
+        $notification->save();
 
         return response()->json(['success' => true, 'message' => 'Notification marked as read']);
     }
@@ -118,10 +116,12 @@ class NotificationController extends Controller
      */
     public function destroy(Request $request, $id)
     {
-        $notification = Notification::find($id);
-        if ($notification) {
-            $notification->delete();
+        $notification = $this->ownNotification($request, $id);
+        if (!$notification) {
+            return response()->json(['success' => false, 'message' => 'Notification not found'], 404);
         }
+
+        $notification->delete();
 
         return response()->json(['success' => true, 'message' => 'Notification deleted successfully']);
     }
@@ -133,12 +133,9 @@ class NotificationController extends Controller
     {
         $user = $request->user();
 
-        Notification::where(function ($query) use ($user) {
-            $query->where('user_id', $user->id);
-            if ($user->parent_id && $user->parent_id > 0) {
-                $query->orWhere('parent_id', $user->parent_id);
-            }
-        })->delete();
+        // Only rows addressed to this user: other users' notifications, shop broadcasts and
+        // email templates are never touched.
+        Notification::where('user_id', $user->id)->delete();
 
         return response()->json(['success' => true, 'message' => 'All notifications cleared']);
     }

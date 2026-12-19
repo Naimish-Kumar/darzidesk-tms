@@ -261,7 +261,9 @@
                     <span class="badge bg-light-primary text-primary fw-mono">#{{ orderPrefix() . $order->order_id }}</span>
                 </div>
                 <div class="qr-placeholder">
-                    {!! QrCode::size(54)->generate(route('order.public.track', $order->tracking_token ?? $order->id)) !!}
+                    @if ($order->tracking_token)
+                        {!! \App\Support\Qr::svg(route('order.public.track', $order->tracking_token), 54) !!}
+                    @endif
                 </div>
             </div>
         </div>

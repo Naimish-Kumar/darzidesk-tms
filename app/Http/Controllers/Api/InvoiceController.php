@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\PaginatesResponses;
 use App\Http\Controllers\Api\Concerns\ShopRecords;
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\InvoicePayment;
+use App\Services\DocumentNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -13,12 +15,13 @@ use Illuminate\Support\Facades\DB;
 class InvoiceController extends Controller
 {
     use ShopRecords;
+    use PaginatesResponses;
 
-    public function index()
+    public function index(Request $request)
     {
         $user = Auth::user();
-        $query = Invoice::orderBy('id', 'desc');
-        $currency_symbol = settings()['CURRENCY_SYMBOL'] ?? '₹';
+        $query = Invoice::with(['customers', 'items', 'payments'])->orderBy('id', 'desc');
+        $currency_symbol = $this->currencySymbol();
 
         if ($user->type == 'customer') {
             $query->where('customer_id', $user->id);
@@ -30,29 +33,51 @@ class InvoiceController extends Controller
             $query->where('parent_id', parentId());
         }
 
-        $invoices = $query->get()->map(function($i) use ($currency_symbol) {
+        if ($request->filled('search')) {
+            $search = (string) $request->query('search');
+            $term = $this->likeTerm($search);
+            $digits = preg_replace('/\D/', '', $search);
+            $query->where(function ($q) use ($term, $digits) {
+                $q->whereHas('customers', function ($c) use ($term) {
+                    $c->where('name', 'like', $term)->orWhere('phone_number', 'like', $term);
+                });
+                if ($digits !== '') {
+                    $q->orWhere('invoice_id', (int) $digits);
+                }
+            });
+        }
+
+        [$rows, $meta] = $this->fetchList($query);
+
+        $invoices = $rows->map(function($i) use ($currency_symbol) {
+            $total = (float) $i->getTotal();
+            $paid = (float) $i->getPaidAmount();
+            $due = $total - $paid;
             return [
                 'id' => $i->id,
                 'invoice_id' => "#INV" . $i->invoice_id,
+                'invoice_number' => (int) $i->invoice_id,
+                'customer_id' => $i->customer_id,
                 'customer_name' => $i->customers->name ?? 'Unknown',
                 'date' => $i->invoice_date,
                 'due_date' => $i->due_date,
                 'status' => ucfirst($i->status),
-                'total_amount' => $currency_symbol . number_format($i->getTotal(), 2),
-                'paid_amount' => $currency_symbol . number_format($i->getPaidAmount(), 2),
-                'due_amount' => $currency_symbol . number_format($i->getDue(), 2),
+                'total_amount' => $currency_symbol . number_format($total, 2),
+                'paid_amount' => $currency_symbol . number_format($paid, 2),
+                'due_amount' => $currency_symbol . number_format($due, 2),
+                'total_amount_value' => $this->moneyValue($total),
+                'paid_amount_value' => $this->moneyValue($paid),
+                'due_amount_value' => $this->moneyValue($due),
             ];
         });
 
-        return response()->json([
-            'success' => true,
-            'data' => $invoices
-        ]);
+        return $this->listResponse($invoices, $meta, 'data', ['currency_symbol' => $currency_symbol]);
     }
 
     public function show($id)
     {
-        $invoice = Invoice::where('id', $id)
+        $invoice = Invoice::with(['customers', 'items.clothTypes', 'payments'])
+            ->where('id', $id)
             ->where('parent_id', parentId())
             ->first();
 
@@ -60,7 +85,7 @@ class InvoiceController extends Controller
             return response()->json(['success' => false, 'message' => 'Invoice not found'], 404);
         }
 
-        $currency_symbol = settings()['CURRENCY_SYMBOL'] ?? '₹';
+        $currency_symbol = $this->currencySymbol();
 
         return response()->json([
             'success' => true,
@@ -78,6 +103,8 @@ class InvoiceController extends Controller
                         'quantity' => $item->quantity,
                         'rate' => $currency_symbol . number_format($item->amount, 2),
                         'total' => $currency_symbol . number_format($item->amount * $item->quantity, 2),
+                        'rate_value' => $this->moneyValue($item->amount),
+                        'total_value' => $this->moneyValue($item->amount * $item->quantity),
                     ];
                 }),
                 'summary' => [
@@ -86,6 +113,8 @@ class InvoiceController extends Controller
                     'total' => $currency_symbol . number_format($invoice->getTotal(), 2),
                     'paid' => $currency_symbol . number_format($invoice->getPaidAmount(), 2),
                     'due' => $currency_symbol . number_format($invoice->getDue(), 2),
+                    'sub_total_value' => $this->moneyValue($invoice->getInvoiceSubTotalAmount()),
+                    'tax_value' => $this->moneyValue($invoice->getInvoiceTotalTax()),
                     'total_value' => round((float) $invoice->getTotal(), 2),
                     'paid_value' => round((float) $invoice->getPaidAmount(), 2),
                     'due_value' => round((float) $invoice->getDue(), 2),
@@ -95,11 +124,13 @@ class InvoiceController extends Controller
                         'id' => $payment->id,
                         'payment_date' => $payment->payment_date,
                         'amount' => $currency_symbol . number_format($payment->amount, 2),
+                        'amount_value' => $this->moneyValue($payment->amount),
                         'payment_type' => ucfirst($payment->payment_type),
                         'notes' => $payment->notes,
                     ];
                 }),
-            ]
+            ],
+            'currency_symbol' => $currency_symbol,
         ]);
     }
 
@@ -149,13 +180,12 @@ class InvoiceController extends Controller
             ], 404);
         }
 
-        $invoiceNumber = is_numeric($request->invoice_id)
-            ? (int) $request->invoice_id
-            : $this->nextInvoiceNumber(parentId());
-
-        $invoice = DB::transaction(function () use ($request, $orders, $customer, $invoiceNumber) {
+        $shopId = (int) parentId();
+        // Number allocation and insert share one transaction (DocumentNumber serialises per shop).
+        // A numeric invoice_id from the app is kept when free; otherwise the next number is used.
+        $invoice = DocumentNumber::createInvoice($shopId, function (int $invoiceNumber) use ($request, $orders, $customer, $shopId) {
             $invoice = new Invoice();
-            $invoice->parent_id = parentId();
+            $invoice->parent_id = $shopId;
             $invoice->invoice_id = $invoiceNumber;
             $invoice->customer_id = $customer->id;
             $invoice->invoice_date = $request->invoice_date;
@@ -163,8 +193,9 @@ class InvoiceController extends Controller
             $invoice->status = 'unpaid';
             $invoice->save();
 
+            $clothTypes = \App\Models\ClothType::whereIn('id', $orders->pluck('cloth_type')->filter()->unique())->get()->keyBy('id');
             foreach ($orders as $order) {
-                $clothType = \App\Models\ClothType::find($order->cloth_type);
+                $clothType = $clothTypes->get($order->cloth_type);
                 $invoiceItem = new \App\Models\InvoiceItem();
                 $invoiceItem->invoice_id = $invoice->id;
                 $invoiceItem->cloth_type_id = $order->cloth_type ?: 0;
@@ -172,7 +203,7 @@ class InvoiceController extends Controller
                 $invoiceItem->amount = $clothType ? $clothType->amount : 0;
                 $invoiceItem->tax = $clothType ? $clothType->taxes : null;
                 $invoiceItem->note = $order->notes;
-                $invoiceItem->parent_id = parentId();
+                $invoiceItem->parent_id = $shopId;
                 $invoiceItem->save();
 
                 $order->invoice = $invoice->id;
@@ -180,7 +211,7 @@ class InvoiceController extends Controller
             }
 
             return $invoice;
-        });
+        }, $request->invoice_id);
 
         return response()->json([
             'success' => true,
@@ -204,7 +235,13 @@ class InvoiceController extends Controller
             'due_date' => 'required',
         ]);
 
-        $invoice->invoice_id = $request->invoice_id;
+        $number = preg_replace('/\D/', '', (string) $request->invoice_id);
+        if ($number !== '' && (int) $number !== (int) $invoice->invoice_id) {
+            if (DocumentNumber::isTaken(DocumentNumber::INVOICE, (int) $invoice->parent_id, $number, $invoice->id)) {
+                return response()->json(['success' => false, 'message' => 'This invoice number is already used by another invoice.'], 422);
+            }
+            $invoice->invoice_id = (int) $number;
+        }
         $invoice->customer_id = $request->customer_id;
         $invoice->invoice_date = $request->invoice_date;
         $invoice->due_date = $request->due_date;

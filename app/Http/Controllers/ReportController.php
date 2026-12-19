@@ -19,7 +19,7 @@ class ReportController extends Controller
         if (Auth::user()->can('manage order report')) {
             $responsibles = User::whereNotIn('type', ['customer', 'owner', 'super admin'])->where('parent_id', parentId())->pluck('name', 'id');
             $customers = User::where('type', 'customer')->where('parent_id', parentId())->pluck('name', 'id');
-            $orders = Order::where('parent_id', parentId())->get();
+            $orders = Order::with(['customers', 'clothTypes', 'users'])->where('parent_id', parentId())->get();
 
             return view('report.order', compact('responsibles', 'customers', 'orders'));
         } else {
@@ -31,7 +31,7 @@ class ReportController extends Controller
     {
         if (Auth::user()->can('manage order report')) {
 
-            $query = Order::where('parent_id', parentId());
+            $query = Order::with(['customers', 'clothTypes', 'users'])->where('parent_id', parentId());
 
             if ($request->filled('responsible')) {
                 $query->where('responsible', $request->responsible);
@@ -66,7 +66,7 @@ class ReportController extends Controller
     public function incomeData()
     {
         if (Auth::user()->can('manage income report')) {
-            $incomes = Invoice::where('parent_id', parentId())->whereIn('status', ['paid', 'partial_paid'])->get();
+            $incomes = Invoice::with(['customers', 'items', 'payments'])->where('parent_id', parentId())->whereIn('status', ['paid', 'partial_paid'])->get();
             $customers = User::where('type', 'customer')->where('parent_id', parentId())->pluck('name', 'id');
             return view('report.income', compact('incomes', 'customers'));
         } else {
@@ -77,7 +77,7 @@ class ReportController extends Controller
     public function generateIncomeReport(Request $request)
     {
         if (Auth::user()->can('manage income report')) {
-            $query = Invoice::where('parent_id', parentId())->whereIn('status', ['partial_paid', 'paid']);
+            $query = Invoice::with(['customers', 'items', 'payments'])->where('parent_id', parentId())->whereIn('status', ['partial_paid', 'paid']);
 
             if ($request->filled('customer_id')) {
                 $query->where('customer_id', $request->customer_id);
@@ -198,7 +198,7 @@ class ReportController extends Controller
                     ->keyBy('month');
             }
 
-            $invoiceGroups = Invoice::whereYear('invoice_date', $year)
+            $invoiceGroups = Invoice::with('items')->whereYear('invoice_date', $year)
                 ->whereIn('status', ['paid', 'partial_paid'])
                 ->get()
                 ->groupBy(function ($invoice) {

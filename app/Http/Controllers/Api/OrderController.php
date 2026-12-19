@@ -2,25 +2,29 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\PaginatesResponses;
 use App\Http\Controllers\Api\Concerns\ShopRecords;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Services\DocumentNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class OrderController extends Controller
 {
     use ShopRecords;
+    use PaginatesResponses;
 
     /** Normalised fields the app reads on both list and detail screens. */
-    private function extraOrderFields(Order $o): array
+    private function extraOrderFields(Order $o, ?float $amount = null): array
     {
+        $amount = $amount ?? $this->orderAmount($o);
         $deadline = $o->deadline_date ? \Carbon\Carbon::parse($o->deadline_date)->format('Y-m-d') : null;
 
         return [
             'deadline_date' => $deadline,
             'delivery_date' => $deadline,
-            'total_amount' => $this->orderAmount($o),
+            'total_amount' => $amount,
             'customer_name' => $o->customers->name ?? 'Unknown',
             'customer_phone' => $o->customers->phone_number ?? '',
             'cloth_type_name' => $o->clothTypes->title ?? 'Unknown',
@@ -31,11 +35,11 @@ class OrderController extends Controller
         ];
     }
 
-    public function index()
+    public function index(Request $request)
     {
         $user = Auth::user();
-        $query = Order::with(['customers', 'clothTypes'])->orderBy('id', 'desc');
-        $currency_symbol = settings()['CURRENCY_SYMBOL'] ?? '₹';
+        $query = Order::with(array_merge(['customers'], $this->orderAmountRelations()))->orderBy('id', 'desc');
+        $currency_symbol = $this->currencySymbol();
 
         if ($user->type == 'customer') {
             $query->where('customer_id', $user->id);
@@ -45,7 +49,46 @@ class OrderController extends Controller
             $query->where('parent_id', parentId());
         }
 
-        $orders = $query->get()->map(function($o) use ($currency_symbol) {
+        // ?status=pending or ?status=pending,in_progress (keys of Order::$status). Unknown values are
+        // dropped; if none is valid the request gets a 422 instead of a silently unfiltered list.
+        if ($request->filled('status')) {
+            $raw = $request->query('status');
+            $requested = is_array($raw) ? $raw : explode(',', (string) $raw);
+            $statuses = array_values(array_intersect(
+                array_map(function ($s) {
+                    return strtolower(trim((string) $s));
+                }, $requested),
+                array_keys(Order::$status)
+            ));
+            if (empty($statuses)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid status. Allowed: ' . implode(', ', array_keys(Order::$status)),
+                    'errors' => ['status' => ['Allowed values: ' . implode(', ', array_keys(Order::$status))]],
+                ], 422);
+            }
+            $query->whereIn('status', $statuses);
+        }
+
+        // Search by customer name / phone or order number ("#12", "ORD-12" and "12" all match order 12).
+        if ($request->filled('search')) {
+            $search = (string) $request->query('search');
+            $term = $this->likeTerm($search);
+            $digits = preg_replace('/\D/', '', $search);
+            $query->where(function ($q) use ($term, $digits) {
+                $q->whereHas('customers', function ($c) use ($term) {
+                    $c->where('name', 'like', $term)->orWhere('phone_number', 'like', $term);
+                });
+                if ($digits !== '') {
+                    $q->orWhere('order_id', (int) $digits);
+                }
+            });
+        }
+
+        [$rows, $meta] = $this->fetchList($query);
+
+        $orders = $rows->map(function($o) use ($currency_symbol) {
+            $amount = $this->orderAmount($o);
             return [
                 'id' => $o->id,
                 'order_id' => $o->order_id,
@@ -58,19 +101,18 @@ class OrderController extends Controller
                 'deadline' => $o->deadline_date,
                 'status' => $o->status,
                 'status_label' => Order::$status[$o->status] ?? ucfirst($o->status),
-                'amount' => $currency_symbol . number_format($this->orderAmount($o), 2),
-            ] + $this->extraOrderFields($o);
+                'amount' => $currency_symbol . number_format($amount, 2),
+                'amount_value' => $this->moneyValue($amount),
+            ] + $this->extraOrderFields($o, $amount);
         });
 
-        return response()->json([
-            'success' => true,
-            'data' => $orders
-        ]);
+        return $this->listResponse($orders, $meta, 'data', ['currency_symbol' => $currency_symbol]);
     }
 
     public function show($id)
     {
-        $order = Order::where('id', $id)
+        $order = Order::with(array_merge(['customers'], $this->orderAmountRelations()))
+            ->where('id', $id)
             ->where('parent_id', parentId())
             ->first();
 
@@ -78,7 +120,8 @@ class OrderController extends Controller
             return response()->json(['success' => false, 'message' => 'Order not found'], 404);
         }
 
-        $currency_symbol = settings()['CURRENCY_SYMBOL'] ?? '₹';
+        $currency_symbol = $this->currencySymbol();
+        $amount = $this->orderAmount($order);
 
         return response()->json([
             'success' => true,
@@ -99,8 +142,10 @@ class OrderController extends Controller
                 'responsible_id' => $order->responsible,
                 'measurements' => $order->measurement,
                 'notes' => $order->notes,
-                'total' => $currency_symbol . number_format($this->orderAmount($order), 2),
-            ] + $this->extraOrderFields($order)
+                'total' => $currency_symbol . number_format($amount, 2),
+                'total_value' => $this->moneyValue($amount),
+            ] + $this->extraOrderFields($order, $amount),
+            'currency_symbol' => $currency_symbol,
         ]);
     }
 
@@ -201,29 +246,32 @@ class OrderController extends Controller
             'measurements' => 'required|array',
         ]);
 
-        $order = new Order();
-        $order->parent_id = parentId();
-        // orders.order_id is an integer column (MySQL strict mode rejects strings like "ORD-12").
-        $order->order_id = is_numeric($request->order_id) ? (int) $request->order_id : $this->nextOrderNumber(parentId());
-        $order->customer_id = $request->customer_id;
-        $order->order_date = $request->order_date;
-        $order->deadline_date = $request->deadline_date;
-        $order->quantity = $request->quantity;
-        $order->febric = $request->febric;
-        $order->febric_color = $request->febric_color;
-        $order->gender = $request->gender;
-        $order->cloth_type = $request->cloth_type;
-        $order->status = $request->status ?? 'pending';
-        $order->notes = $request->notes;
-        $order->responsible = $request->responsible ?? 0;
-        $order->measurement = $request->measurements; // cast to JSON by the Order model
-        // Start on the shop's first kanban stage so the order shows up on the production board.
-        $order->production_stage_id = $this->firstProductionStageId(parentId());
-        if (empty($order->tracking_token)) {
+        $shopId = (int) parentId();
+        // Number allocation and insert share one transaction (DocumentNumber serialises per shop).
+        // A numeric order_id from the app is kept when free; otherwise the next number is used.
+        $order = DocumentNumber::createOrder($shopId, function (int $number) use ($request, $shopId) {
+            $order = new Order();
+            $order->parent_id = $shopId;
+            $order->order_id = $number;
+            $order->customer_id = $request->customer_id;
+            $order->order_date = $request->order_date;
+            $order->deadline_date = $request->deadline_date;
+            $order->quantity = $request->quantity;
+            $order->febric = $request->febric;
+            $order->febric_color = $request->febric_color;
+            $order->gender = $request->gender;
+            $order->cloth_type = $request->cloth_type;
+            $order->status = $request->status ?? 'pending';
+            $order->notes = $request->notes;
+            $order->responsible = $request->responsible ?? 0;
+            $order->measurement = $request->measurements; // cast to JSON by the Order model
+            // Start on the shop's first kanban stage so the order shows up on the production board.
+            $order->production_stage_id = $this->firstProductionStageId($shopId);
             $order->tracking_token = \Illuminate\Support\Str::uuid()->toString();
-        }
+            $order->save();
 
-        $order->save();
+            return $order;
+        }, $request->order_id);
 
         return response()->json([
             'success' => true,
@@ -250,7 +298,10 @@ class OrderController extends Controller
             'measurements' => 'required|array',
         ]);
 
-        if (is_numeric($request->order_id)) {
+        if (is_numeric($request->order_id) && (int) $request->order_id !== (int) $order->order_id) {
+            if (DocumentNumber::isTaken(DocumentNumber::ORDER, (int) $order->parent_id, $request->order_id, $order->id)) {
+                return response()->json(['success' => false, 'message' => 'This order number is already used by another order.'], 422);
+            }
             $order->order_id = (int) $request->order_id;
         }
         $order->customer_id = $request->customer_id;

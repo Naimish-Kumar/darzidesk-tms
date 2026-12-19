@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\PaginatesResponses;
 use App\Http\Controllers\Controller;
 use App\Models\ClothType;
 use App\Models\Measurement;
@@ -11,10 +12,12 @@ use Illuminate\Support\Facades\Auth;
 
 class MeasurementController extends Controller
 {
+    use PaginatesResponses;
+
     public function index()
     {
         $user = Auth::user();
-        $query = Measurement::orderBy('id', 'desc');
+        $query = Measurement::with(['customers', 'clothTypes'])->orderBy('id', 'desc');
 
         if ($user->type == 'customer') {
             $query->where('customer', $user->id);
@@ -24,7 +27,9 @@ class MeasurementController extends Controller
             $query->where('parent_id', parentId());
         }
 
-        $measurements = $query->get()->map(function($m) {
+        [$rows, $meta] = $this->fetchList($query);
+
+        $measurements = $rows->map(function($m) {
             return [
                 'id' => $m->id,
                 'measurement_id' => $m->measurement_id,
@@ -38,10 +43,7 @@ class MeasurementController extends Controller
             ];
         });
 
-        return response()->json([
-            'success' => true,
-            'data' => $measurements
-        ]);
+        return $this->listResponse($measurements, $meta);
     }
 
     public function getFormData()

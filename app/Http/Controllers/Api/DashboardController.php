@@ -31,22 +31,26 @@ class DashboardController extends Controller
             $result['stats'] = [
                 'total_customer' => [
                     'label' => 'Total Customers',
-                    'value' => (string)User::where('parent_id', parentId())->where('type', 'customer')->count(),
+                    'value' => (string) ($stat = User::where('parent_id', parentId())->where('type', 'customer')->count()),
+                    'raw_value' => (float) $stat,
                     'icon' => 'people',
                 ],
                 'total_measurement' => [
                     'label' => 'My Measurements',
-                    'value' => (string)Measurement::where('responsible', $user->id)->count(),
+                    'value' => (string) ($stat = Measurement::where('responsible', $user->id)->count()),
+                    'raw_value' => (float) $stat,
                     'icon' => 'straighten',
                 ],
                 'total_order' => [
                     'label' => 'My Orders',
-                    'value' => (string)Order::where('responsible', $user->id)->count(),
+                    'value' => (string) ($stat = Order::where('responsible', $user->id)->count()),
+                    'raw_value' => (float) $stat,
                     'icon' => 'shopping_bag',
                 ],
                 'today_orders' => [
                     'label' => "Today's Orders",
-                    'value' => (string)Order::where('responsible', $user->id)->whereDate('order_date', Carbon::today())->count(),
+                    'value' => (string) ($stat = Order::where('responsible', $user->id)->whereDate('order_date', Carbon::today())->count()),
+                    'raw_value' => (float) $stat,
                     'icon' => 'today',
                 ],
             ];
@@ -56,22 +60,26 @@ class DashboardController extends Controller
             $result['stats'] = [
                 'total_measurement' => [
                     'label' => 'My Measurements',
-                    'value' => (string)Measurement::where('customer', $user->id)->count(),
+                    'value' => (string) ($stat = Measurement::where('customer', $user->id)->count()),
+                    'raw_value' => (float) $stat,
                     'icon' => 'straighten',
                 ],
                 'total_order' => [
                     'label' => 'My Orders',
-                    'value' => (string)Order::where('customer_id', $user->id)->count(),
+                    'value' => (string) ($stat = Order::where('customer_id', $user->id)->count()),
+                    'raw_value' => (float) $stat,
                     'icon' => 'shopping_bag',
                 ],
                 'paid_amount' => [
                     'label' => 'Paid Amount',
-                    'value' => $currency_symbol . number_format($this->getCustomerAmount($user->id, 'paid'), 2),
+                    'value' => $currency_symbol . number_format($stat = (float) $this->getCustomerAmount($user->id, 'paid'), 2),
+                    'raw_value' => round($stat, 2),
                     'icon' => 'check_circle',
                 ],
                 'unpaid_amount' => [
                     'label' => 'Unpaid Amount',
-                    'value' => $currency_symbol . number_format($this->getCustomerAmount($user->id, 'unpaid'), 2),
+                    'value' => $currency_symbol . number_format($stat = (float) $this->getCustomerAmount($user->id, 'unpaid'), 2),
+                    'raw_value' => round($stat, 2),
                     'icon' => 'error_outline',
                 ],
             ];
@@ -107,24 +115,28 @@ class DashboardController extends Controller
                 'total_orders' => [
                     'label' => 'Total Orders',
                     'value' => (string) $totalOrders,
+                    'raw_value' => (float) $totalOrders,
                     'subtext' => '+' . $thisMonthOrders . ' this month',
                     'icon' => 'shopping_bag_outlined',
                 ],
                 'revenue' => [
                     'label' => 'Monthly Revenue',
                     'value' => $currency_symbol . number_format($monthlyIncome, 0),
+                    'raw_value' => round((float) $monthlyIncome, 2),
                     'subtext' => 'This month',
                     'icon' => 'account_balance_wallet_outlined',
                 ],
                 'active_fittings' => [
                     'label' => 'Active Fittings',
                     'value' => (string) $activeFittings,
+                    'raw_value' => (float) $activeFittings,
                     'subtext' => $scheduledToday . ' scheduled today',
                     'icon' => 'checkroom_rounded',
                 ],
                 'customers' => [
                     'label' => 'Total Clients',
                     'value' => (string) $totalCustomers,
+                    'raw_value' => (float) $totalCustomers,
                     'subtext' => 'Registered clients',
                     'icon' => 'people_outline_rounded',
                 ],
@@ -137,14 +149,16 @@ class DashboardController extends Controller
             'success' => true,
             'data' => array_merge([
                 'welcome_message' => "Welcome Back, " . $user->name,
-            ], $result)
+                'currency_symbol' => $currency_symbol,
+            ], $result),
+            'currency_symbol' => $currency_symbol,
         ]);
     }
 
     private function getRecentOrders($user)
     {
         $currency_symbol = settings()['CURRENCY_SYMBOL'] ?? '₹';
-        $query = Order::with(['customers', 'clothTypes'])->orderBy('id', 'desc');
+        $query = Order::with(array_merge(['customers'], $this->orderAmountRelations()))->orderBy('id', 'desc');
 
         if ($user->type == 'customer') {
             $query->where('customer_id', $user->id);
@@ -170,7 +184,8 @@ class DashboardController extends Controller
                 'status_slug' => $order->status ?? 'pending',
                 'total_amount' => $currency_symbol . number_format($amount, 0),
                 'amount' => $currency_symbol . number_format($amount, 0),
-                'amount_value' => $amount,
+                'amount_value' => round((float) $amount, 2),
+                'total_amount_value' => round((float) $amount, 2),
                 'deadline_date' => $order->deadline_date,
             ];
         });

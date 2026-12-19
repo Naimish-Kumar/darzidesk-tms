@@ -432,7 +432,7 @@
                                                 $shopName = getSettingsValByName('company_name') ?: 'DarziDesk Tailors';
                                                 $upiId = getSettingsValByName('upi_id') ?: 'darzidesk@upi';
                                                 $upiUrl = "upi://pay?pa={$upiId}&pn=" . urlencode($shopName) . "&am={$dueAmt}&cu=INR";
-                                                $qrApiUrl = "https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=" . urlencode($upiUrl);
+                                                $qrApiUrl = \App\Support\Qr::dataUri($upiUrl, 140); // generated locally, payment details never leave the server
                                             @endphp
                                             <div class="d-inline-block border rounded p-2 bg-white text-center shadow-sm">
                                                 <img src="{{ $qrApiUrl }}" alt="UPI QR Code" class="img-fluid mb-1" style="width:120px; height:120px;">

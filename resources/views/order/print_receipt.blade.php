@@ -75,7 +75,7 @@
     <div class="line"></div>
 
     <div class="qr-container">
-        <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data={{ urlencode($order->tracking_token ?? $order->order_id) }}" alt="QR Code">
+        <img src="{{ \App\Support\Qr::dataUri($order->tracking_token ?? $order->order_id, 150) }}" width="150" height="150" alt="QR Code">
         <div style="font-size: 10px; margin-top: 4px;">Scan to Track Order</div>
     </div>
 

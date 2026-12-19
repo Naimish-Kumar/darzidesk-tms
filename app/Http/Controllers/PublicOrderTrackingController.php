@@ -9,6 +9,11 @@ use Illuminate\Support\Facades\Auth;
 
 class PublicOrderTrackingController extends Controller
 {
+    /**
+     * Public tracking is keyed ONLY by the unguessable tracking_token. Sequential
+     * order numbers / ids are never accepted, so other shops' orders (and their
+     * customers' names) cannot be enumerated.
+     */
     public function track($token = null)
     {
         if (Auth::check() && Auth::user()->type == 'customer') {
@@ -19,18 +24,10 @@ class PublicOrderTrackingController extends Controller
         $searchError = null;
 
         if (!empty($token)) {
-            // Clean token/id input (strip prefix like # or ORD-)
-            $cleanQuery = trim(str_ireplace(['#', 'ORD-', 'ord-'], '', $token));
-
-            $order = Order::where('tracking_token', $token)
-                ->orWhere('order_id', $token)
-                ->orWhere('order_id', $cleanQuery)
-                ->orWhere('id', $cleanQuery)
-                ->with(['customers', 'clothTypes', 'productionStage', 'invoices'])
-                ->first();
+            $order = $this->findByToken($token, ['customers', 'clothTypes', 'productionStage', 'invoices']);
 
             if (!$order) {
-                $searchError = __('No tailoring order found matching code: ') . $token;
+                $searchError = __('No tailoring order found for this tracking code.');
             }
         }
 
@@ -45,34 +42,26 @@ class PublicOrderTrackingController extends Controller
             'order_query' => 'required|string|max:100',
         ]);
 
-        $query = trim(str_ireplace(['#', 'ORD-', 'ord-'], '', $request->order_query));
-
-        $order = Order::where('tracking_token', $request->order_query)
-            ->orWhere('order_id', $request->order_query)
-            ->orWhere('order_id', $query)
-            ->orWhere('id', $query)
-            ->first();
-
-        if ($order) {
-            return redirect()->route('track.order', ['token' => $order->tracking_token ?? $order->order_id]);
-        }
-
-        return redirect()->route('track.order', ['token' => $request->order_query]);
+        return redirect()->route('track.order', ['token' => trim($request->order_query)]);
     }
 
     public function qrReceipt($token)
     {
-        $cleanQuery = trim(str_ireplace(['#', 'ORD-', 'ord-'], '', $token));
+        $order = $this->findByToken($token, ['customers', 'clothTypes', 'invoices']);
+        abort_if(!$order, 404);
 
-        $order = Order::where('tracking_token', $token)
-            ->orWhere('order_id', $token)
-            ->orWhere('order_id', $cleanQuery)
-            ->orWhere('id', $cleanQuery)
-            ->with(['customers', 'clothTypes', 'invoices'])
-            ->firstOrFail();
-
-        $trackingUrl = route('track.order', ['token' => $order->tracking_token ?? $order->order_id]);
+        $trackingUrl = route('track.order', ['token' => $order->tracking_token]);
 
         return view('order.qr_receipt', compact('order', 'trackingUrl'));
+    }
+
+    private function findByToken($token, array $with = [])
+    {
+        $token = trim((string) $token);
+        if ($token === '' || strlen($token) > 100) {
+            return null;
+        }
+
+        return Order::where('tracking_token', $token)->with($with)->first();
     }
 }

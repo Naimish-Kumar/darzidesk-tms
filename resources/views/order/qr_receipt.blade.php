@@ -60,7 +60,7 @@
     <div class="divider"></div>
 
     <div class="text-center">
-        <img class="qr-img" src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data={{ urlencode($trackingUrl) }}" alt="Order QR Code">
+        <img class="qr-img" src="{{ \App\Support\Qr::dataUri($trackingUrl, 140) }}" width="140" height="140" alt="Order QR Code">
         <p class="text-muted" style="margin-top: 8px;">Scan to check live status online</p>
     </div>
 

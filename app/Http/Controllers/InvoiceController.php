@@ -21,17 +21,17 @@ class InvoiceController extends Controller
     {
         if (\Auth::user()->can('manage invoice')) {
             if (\Auth::user()->type == 'customer') {
-                $invoices = Invoice::where('customer_id', \Auth::user()->id)
+                $invoices = Invoice::with(['customers', 'items', 'payments'])->where('customer_id', \Auth::user()->id)
                     ->orderBy('id', 'desc')
                     ->get();
             }elseif (\Auth::user()->type == 'employee') {
-                $invoices = Invoice::whereHas('orders', function ($query) {
+                $invoices = Invoice::with(['customers', 'items', 'payments'])->whereHas('orders', function ($query) {
                     $query->where('responsible', \Auth::user()->id);
                 })
                     ->orderBy('id', 'desc')
                     ->get();
             } else {
-                $invoices = Invoice::orderBy('id', 'desc')
+                $invoices = Invoice::with(['customers', 'items', 'payments'])->orderBy('id', 'desc')
                     ->get();
             }
             return view('invoice.index', compact('invoices'));
@@ -89,16 +89,18 @@ class InvoiceController extends Controller
             $orders = $ordersQuery->get();
 
             if (!empty($orders) && count($orders) > 0) {
-                $invoice = new Invoice();
-                $invoice->invoice_id = $request->invoice_id;
-                $invoice->customer_id = $request->customer_id;
-                $invoice->invoice_date = $request->invoice_date;
-                $invoice->due_date = $request->due_date;
-                $invoice->status = 'unpaid';
+                // Number allocation, invoice, items and order links share one transaction
+                // (DocumentNumber serialises per shop); the number on the form is kept when still free.
+                $invoice = \App\Services\DocumentNumber::createInvoice((int) parentId(), function (int $number) use ($request, $orders) {
+                    $invoice = new Invoice();
+                    $invoice->invoice_id = $number;
+                    $invoice->customer_id = $request->customer_id;
+                    $invoice->invoice_date = $request->invoice_date;
+                    $invoice->due_date = $request->due_date;
+                    $invoice->status = 'unpaid';
+                    $invoice->parent_id = parentId();
+                    $invoice->save();
 
-                $invoice->save();
-
-                if (!empty($invoice)) {
                     foreach ($orders as $order) {
                         $clothType = ClothType::find($order->cloth_type);
                         if (!empty($clothType)) {
@@ -106,9 +108,9 @@ class InvoiceController extends Controller
                             $invoiceItem->invoice_id = $invoice->id;
                             $invoiceItem->cloth_type_id = $order->cloth_type;
                             $invoiceItem->quantity = $order->quantity;
-                            $invoiceItem->amount = !empty($clothType) ? $clothType->amount : 0;
-                            $invoiceItem->tax = !empty($clothType) ? $clothType->taxes : null;
-                            $invoiceItem->note = !empty($order) ? $order->notes : null;
+                            $invoiceItem->amount = $clothType->amount;
+                            $invoiceItem->tax = $clothType->taxes;
+                            $invoiceItem->note = $order->notes;
                             $invoiceItem->parent_id = parentId();
                             $invoiceItem->save();
 
@@ -117,7 +119,9 @@ class InvoiceController extends Controller
                             $order->save();
                         }
                     }
-                }
+
+                    return $invoice;
+                }, $request->invoice_id);
 
                 $module = 'invoice_create';
                 $notification = Notification::where('parent_id', parentId())->where('module', $module)->first();
@@ -202,6 +206,13 @@ class InvoiceController extends Controller
             }
             $id = decrypt($id);
             $invoice = Invoice::find($id);
+            if (!$invoice) {
+                return redirect()->back()->with('error', __('Invoice not found.'));
+            }
+            if (is_numeric($request->invoice_id) && (int) $request->invoice_id !== (int) $invoice->invoice_id
+                && \App\Services\DocumentNumber::isTaken(\App\Services\DocumentNumber::INVOICE, (int) $invoice->parent_id, $request->invoice_id, $invoice->id)) {
+                return redirect()->back()->with('error', __('This invoice number is already used by another invoice.'))->withInput();
+            }
             $invoice->invoice_id = $request->invoice_id;
             $invoice->customer_id = $request->customer_id;
             $invoice->invoice_date = $request->invoice_date;
@@ -234,12 +245,8 @@ class InvoiceController extends Controller
     }
     public function invoiceNumber()
     {
-        $latestInvoice = Invoice::where('parent_id', parentId())->latest()->first();
-        if (!$latestInvoice) {
-            return 1;
-        } else {
-            return $latestInvoice->invoice_id + 1;
-        }
+        // Preview only: the number is allocated again (collision-safe) when the invoice is saved.
+        return \App\Services\DocumentNumber::peek(\App\Services\DocumentNumber::INVOICE, (int) parentId());
     }
 
     public function invoicePaymentCreate($invoice_id)

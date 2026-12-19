@@ -50,9 +50,11 @@
                 </div>
             </div>
 
+            @if (!empty($order->tracking_token))
             <p style="text-align: center; margin-top: 25px;">
-                <a href="{{ config('app.url') }}/api/orders/track/{{ $order->tracking_token ?? $order->order_id }}" style="background: #006A67; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600; display: inline-block;">Track Order Status</a>
+                <a href="{{ route('order.public.track', $order->tracking_token) }}" style="background: #006A67; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600; display: inline-block;">Track Order Status</a>
             </p>
+            @endif
         </div>
         <div class="footer">
             &copy; {{ date('Y') }} DarziDesk TMS. All rights reserved.

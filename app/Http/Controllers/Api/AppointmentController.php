@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\PaginatesResponses;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\User;
@@ -10,6 +11,8 @@ use Illuminate\Http\Request;
 
 class AppointmentController extends Controller
 {
+    use PaginatesResponses;
+
     public function index(Request $request)
     {
         // appointments.customer_id is a users.id (Appointment::customer() points at the customers
@@ -20,9 +23,7 @@ class AppointmentController extends Controller
             $query->where('status', $request->status);
         }
 
-        $rows = $query->orderBy('appointment_date', 'asc')
-            ->orderBy('id', 'desc')
-            ->get();
+        [$rows, $meta] = $this->fetchList($query->orderBy('appointment_date', 'asc')->orderBy('id', 'desc'));
         $customers = User::whereIn('id', $rows->pluck('customer_id')->unique())->get()->keyBy('id');
 
         $appointments = $rows->map(function ($a) use ($customers) {
@@ -42,7 +43,7 @@ class AppointmentController extends Controller
             ];
         });
 
-        return response()->json(['success' => true, 'appointments' => $appointments]);
+        return $this->listResponse($appointments, $meta, 'appointments');
     }
 
     public function store(Request $request)

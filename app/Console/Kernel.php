@@ -15,7 +15,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        // $schedule->command('inspire')->hourly();
+        // Remove API tokens that expired more than a day ago (config/sanctum.php 'expiration').
+        $schedule->command('sanctum:prune-expired --hours=24')->daily();
     }
 
     /**

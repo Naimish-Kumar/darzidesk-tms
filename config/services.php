@@ -44,4 +44,20 @@ return [
         'client_ids' => env('APPLE_ALLOWED_CLIENT_IDS', ''),
     ],
 
+    'whatsapp' => [
+        // Meta webhook verification handshake: must equal the "Verify token" set in the Meta app dashboard.
+        'verify_token' => env('WHATSAPP_VERIFY_TOKEN'),
+        // Meta App Secret, used to check the X-Hub-Signature-256 header of webhook POSTs.
+        'app_secret' => env('WHATSAPP_APP_SECRET'),
+    ],
+
+    'msg91' => [
+        'auth_key' => env('MSG91_AUTH_KEY'),
+        'widget_id' => env('MSG91_WIDGET_ID'),
+        'widget_token' => env('MSG91_WIDGET_TOKEN'),
+        'template_id' => env('MSG91_TEMPLATE_ID'),
+        'sender_id' => env('MSG91_SENDER_ID', 'DARZID'),
+        'test_mode' => filter_var(env('MSG91_TEST_MODE', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
 ];

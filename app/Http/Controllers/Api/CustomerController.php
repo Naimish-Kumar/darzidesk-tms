@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\PaginatesResponses;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\User;
@@ -10,6 +11,8 @@ use Illuminate\Http\Request;
 
 class CustomerController extends Controller
 {
+    use PaginatesResponses;
+
     /** Fitting profile fields live on the customers table (customers.user_id = users.id), not on users. */
     private function profileFor(User $user): ?Customer
     {
@@ -34,13 +37,25 @@ class CustomerController extends Controller
         ]);
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        $customers = User::where('parent_id', parentId())
+        $query = User::where('parent_id', parentId())
             ->where('type', 'customer')
-            ->orderBy('id', 'desc')
-            ->get();
-        return response()->json(['success' => true, 'data' => $customers]);
+            ->orderBy('id', 'desc');
+
+        // Search by name, phone or email.
+        if ($request->filled('search')) {
+            $term = $this->likeTerm((string) $request->query('search'));
+            $query->where(function ($q) use ($term) {
+                $q->where('name', 'like', $term)
+                    ->orWhere('phone_number', 'like', $term)
+                    ->orWhere('email', 'like', $term);
+            });
+        }
+
+        [$customers, $meta] = $this->fetchList($query);
+
+        return $this->listResponse($customers, $meta);
     }
 
     public function show($id)

@@ -6,6 +6,7 @@ use App\Models\ClothType;
 use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\ProductionStage;
+use App\Services\DocumentNumber;
 
 /**
  * Shared helpers for API controllers: shop-scoped running numbers and real order amounts.
@@ -13,16 +14,22 @@ use App\Models\ProductionStage;
  */
 trait ShopRecords
 {
-    /** Next integer order number for a shop (orders.order_id is an integer column). */
-    protected function nextOrderNumber(int $shopId): int
+    /** Relations that orderAmount() needs, for eager loading on list endpoints. */
+    protected function orderAmountRelations(): array
     {
-        return ((int) Order::withoutGlobalScopes()->where('parent_id', $shopId)->max('order_id')) + 1;
+        return ['clothTypes', 'billingInvoice.items'];
     }
 
-    /** Next integer invoice number for a shop (invoices.invoice_id is an integer column). */
+    /** Next integer order number for a shop (preview only: creation goes through DocumentNumber). */
+    protected function nextOrderNumber(int $shopId): int
+    {
+        return DocumentNumber::next(DocumentNumber::ORDER, $shopId);
+    }
+
+    /** Next integer invoice number for a shop (preview only: creation goes through DocumentNumber). */
     protected function nextInvoiceNumber(int $shopId): int
     {
-        return ((int) Invoice::withoutGlobalScopes()->where('parent_id', $shopId)->max('invoice_id')) + 1;
+        return DocumentNumber::next(DocumentNumber::INVOICE, $shopId);
     }
 
     /** First kanban stage of a shop, so new orders show up on the production board. */
@@ -44,7 +51,9 @@ trait ShopRecords
     protected function orderAmount(Order $order): float
     {
         if (!empty($order->invoice)) {
-            $invoice = Invoice::withoutGlobalScopes()->with('items')->find($order->invoice);
+            $invoice = $order->relationLoaded('billingInvoice')
+                ? $order->billingInvoice
+                : Invoice::withoutGlobalScopes()->with('items')->find($order->invoice);
             if ($invoice) {
                 $item = $invoice->items->firstWhere('cloth_type_id', $order->cloth_type);
                 if ($item) {

@@ -85,8 +85,8 @@ class WhatsAppWebhookController extends Controller
             $template = $settings['whatsapp_stage_template'] ?? 
                 "Hello {customer_name}! Your order #{order_id} ({garment_type}) is now at stage: *{stage_name}*. Track live: {tracking_link}";
 
-            $appUrl = config('app.url', 'https://darzidesk.shop');
-            $trackingLink = $appUrl . '/orders/track/' . ($order->tracking_token ?? $order->order_id);
+            // Public tracking only accepts the unguessable token (never the sequential order number).
+            $trackingLink = !empty($order->tracking_token) ? route('order.public.track', $order->tracking_token) : '';
 
             $message = str_replace([
                 '{customer_name}',
@@ -208,9 +208,61 @@ class WhatsAppWebhookController extends Controller
         ]);
     }
 
+    /**
+     * GET /webhooks/whatsapp — Meta's subscription handshake.
+     * Echo hub.challenge only when hub.verify_token matches our configured token.
+     */
+    public function verifyWebhook(Request $request)
+    {
+        // PHP turns the "hub.mode" query key into "hub_mode" when parsing the query string.
+        $mode = $request->query('hub_mode', $request->query('hub.mode'));
+        $token = $request->query('hub_verify_token', $request->query('hub.verify_token'));
+        $challenge = $request->query('hub_challenge', $request->query('hub.challenge'));
+
+        $expected = (string) config('services.whatsapp.verify_token');
+
+        if ($mode === 'subscribe' && $expected !== '' && is_string($token) && hash_equals($expected, $token)) {
+            return response((string) $challenge, 200)->header('Content-Type', 'text/plain')->header('X-Content-Type-Options', 'nosniff');
+        }
+
+        return response('Forbidden', 403)->header('Content-Type', 'text/plain');
+    }
+
+    /**
+     * POST /webhooks/whatsapp — message/status events from Meta, signed with the App Secret.
+     */
     public function handleWebhook(Request $request)
     {
-        Log::info("WhatsApp Webhook Payload Received:", $request->all());
+        $secret = (string) config('services.whatsapp.app_secret');
+
+        if ($secret !== '') {
+            $signature = (string) $request->header('X-Hub-Signature-256', '');
+            $expected = 'sha256=' . hash_hmac('sha256', $request->getContent(), $secret);
+            if ($signature === '' || !hash_equals($expected, $signature)) {
+                Log::warning('WhatsApp webhook rejected: invalid signature.');
+                return response()->json(['status' => 'error', 'message' => 'Invalid signature'], 403);
+            }
+        } elseif (!app()->environment(['local', 'testing'])) {
+            // Unsigned webhooks are only tolerated on local/testing machines.
+            Log::warning('WhatsApp webhook rejected: WHATSAPP_APP_SECRET is not configured.');
+            return response()->json(['status' => 'error', 'message' => 'Webhook not configured'], 403);
+        }
+
+        // Log only identifiers/types, never message bodies or phone numbers.
+        $events = [];
+        foreach ((array) $request->input('entry', []) as $entry) {
+            foreach ((array) ($entry['changes'] ?? []) as $change) {
+                $value = (array) ($change['value'] ?? []);
+                foreach ((array) ($value['messages'] ?? []) as $message) {
+                    $events[] = ['kind' => 'message', 'id' => $message['id'] ?? null, 'type' => $message['type'] ?? null];
+                }
+                foreach ((array) ($value['statuses'] ?? []) as $status) {
+                    $events[] = ['kind' => 'status', 'id' => $status['id'] ?? null, 'status' => $status['status'] ?? null];
+                }
+            }
+        }
+        Log::info('WhatsApp webhook received', ['object' => $request->input('object'), 'events' => array_slice($events, 0, 50)]);
+
         return response()->json(['status' => 'success', 'message' => 'Webhook received']);
     }
 }

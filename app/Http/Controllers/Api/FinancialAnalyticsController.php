@@ -63,11 +63,15 @@ class FinancialAnalyticsController extends Controller
             ->selectRaw("{$dateFormat} as month, SUM(amount) as total")
             ->groupBy(DB::raw($dateFormat))
             ->orderBy('month')
-            ->get();
+            ->get()
+            ->map(function ($row) {
+                return ['month' => $row->month, 'total' => round((float) $row->total, 2)];
+            });
 
         return response()->json([
             'success' => true,
             'currency' => $currency,
+            'currency_symbol' => $currency,
             'total_revenue' => round($totalRevenue, 2),
             'total_collected' => round($totalCollected, 2),
             'total_receivables' => round($totalReceivables, 2),

@@ -28,6 +28,50 @@ class Notification extends Model
         'short_code' => 'array',
     ];
 
+    /**
+     * The notifications table holds two kinds of rows:
+     *  - email/SMS templates: user_id 0/null, parent_id = shop owner, module in the template list
+     *    (user_create, order_create, ...), usually with short_code set;
+     *  - in-app notifications: user_id = recipient (or 0/null for a shop-wide broadcast).
+     */
+    public static function templateModules(): array
+    {
+        $modules = array_keys(self::$modules);
+        if (function_exists('defaultTemplateList')) {
+            $modules = array_merge($modules, array_column(defaultTemplateList(), 'module'));
+        }
+
+        return array_values(array_unique($modules));
+    }
+
+    /** Email/SMS templates of one shop. */
+    public function scopeTemplatesOf($query, $shopId)
+    {
+        return $query->where('parent_id', $shopId)
+            ->where(function ($q) {
+                $q->whereNull('user_id')->orWhere('user_id', 0);
+            })
+            ->whereIn('module', self::templateModules());
+    }
+
+    /** In-app inbox of a user: rows addressed to them plus their shop's broadcasts (never templates). */
+    public function scopeInboxOf($query, $user, $shopId)
+    {
+        return $query->where(function ($q) use ($user, $shopId) {
+            $q->where('user_id', $user->id)
+                ->orWhere(function ($sub) use ($shopId) {
+                    $sub->where('parent_id', $shopId)
+                        ->where(function ($q2) {
+                            $q2->whereNull('user_id')->orWhere('user_id', 0);
+                        })
+                        ->whereNull('short_code')
+                        ->where(function ($q3) {
+                            $q3->whereNull('module')->orWhereNotIn('module', self::templateModules());
+                        });
+                });
+        });
+    }
+
 
     static $modules = [
         'user_create' =>

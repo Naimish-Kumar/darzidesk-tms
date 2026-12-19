@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsureApiPermission;
 use App\Models\ProductionStage;
 use App\Models\Order;
 use App\Models\ProductionAssignment;
@@ -12,6 +13,12 @@ use Illuminate\Support\Facades\Auth;
 
 class ProductionController extends Controller
 {
+    /** Employees and staff without "manage order" are limited to the tasks assigned to them. */
+    private function onlyOwnTasks($user): bool
+    {
+        return $user->type === 'employee' || !EnsureApiPermission::allows($user, ['manage order']);
+    }
+
     public function kanban()
     {
         $stages = ProductionStage::where('parent_id', parentId())
@@ -92,8 +99,8 @@ class ProductionController extends Controller
         $query = ProductionAssignment::where('parent_id', parentId())
             ->with(['order.customers', 'order.clothTypes', 'worker']);
 
-        // If employee, only show their own assignments
-        if ($user->type == 'employee') {
+        // Workers (employees, and staff who cannot manage orders) only see their own tasks.
+        if ($this->onlyOwnTasks($user)) {
             $query->where('worker_id', $user->id);
         }
 
@@ -207,7 +214,7 @@ class ProductionController extends Controller
 
         $assignment = ProductionAssignment::where('parent_id', parentId())->findOrFail($id);
         // Workers may only move their own tasks.
-        if (Auth::user()->type == 'employee' && $assignment->worker_id != Auth::id()) {
+        if ($this->onlyOwnTasks(Auth::user()) && $assignment->worker_id != Auth::id()) {
             return response()->json(['success' => false, 'message' => 'Assignment not found'], 404);
         }
         $assignment->status = $request->status;

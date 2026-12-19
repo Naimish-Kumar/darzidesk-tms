@@ -14,6 +14,8 @@ use Tests\TestCase;
 
 class GoogleAuthTest extends TestCase
 {
+    use RefreshDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();

@@ -48,7 +48,7 @@ class ReportController extends Controller
                 ->keyBy('month');
         }
 
-        $invoiceGroups = Invoice::where('parent_id', parentId())
+        $invoiceGroups = Invoice::with('items')->where('parent_id', parentId())
             ->whereYear('invoice_date', $year)
             ->whereIn('status', ['paid', 'partial_paid'])
             ->get()
@@ -81,6 +81,9 @@ class ReportController extends Controller
                 'income' => $income,
                 'expense' => $expense,
                 'profit' => $profit,
+                'income_value' => round((float) $income, 2),
+                'expense_value' => round((float) $expense, 2),
+                'profit_value' => round((float) $profit, 2),
             ];
 
             $total_income += $income;
@@ -107,7 +110,7 @@ class ReportController extends Controller
             return response()->json(['success' => false, 'message' => 'Permission denied'], 403);
         }
 
-        $query = Order::with(['customers', 'clothTypes'])->where('parent_id', parentId());
+        $query = Order::with(array_merge(['customers'], $this->orderAmountRelations()))->where('parent_id', parentId());
 
         if ($request->filled('responsible')) {
             $query->where('responsible', $request->responsible);
@@ -225,10 +228,11 @@ class ReportController extends Controller
                 'sub_category_name' => $exp->subCategory->name ?? '-',
                 'date' => $exp->date,
                 'amount' => $exp->amount,
+                'amount_value' => round((float) $exp->amount, 2),
             ];
         });
 
-        $totalAmount = $expenses->sum('amount');
+        $totalAmount = round((float) $expenses->sum('amount'), 2);
 
         return response()->json([
             'success' => true,

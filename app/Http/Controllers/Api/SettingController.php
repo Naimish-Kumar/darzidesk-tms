@@ -11,9 +11,7 @@ class SettingController extends Controller
     public function index()
     {
         $settings = settings();
-        return response()->json([
-            'success' => true,
-            'settings' => [
+        $payload = [
                 'app_name' => $settings['app_name'] ?? 'DarziDesk',
                 'currency_symbol' => $settings['CURRENCY_SYMBOL'] ?? '₹',
                 'currency' => $settings['currency'] ?? 'INR',
@@ -23,7 +21,13 @@ class SettingController extends Controller
                 'company_address' => $settings['company_address'] ?? '',
                 'invoice_footer_title' => $settings['invoice_footer_title'] ?? '',
                 'invoice_footer_notes' => $settings['invoice_footer_notes'] ?? '',
-            ]
+        ];
+
+        return response()->json([
+            'success' => true,
+            'settings' => $payload,
+            'data' => $payload,
+            'currency_symbol' => $payload['currency_symbol'],
         ]);
     }
 

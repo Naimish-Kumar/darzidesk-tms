@@ -46,9 +46,7 @@ class BranchController extends Controller
             ->count();
         $activeBranches = $hasIsActive ? $branches->where('is_active', true)->count() : $branches->count();
 
-        return response()->json([
-            'success' => true,
-            'branches' => $branches->map(function ($b) use ($activeBranchId, $hasIsActive, $staffCount, $activeOrders) {
+        $branchRows = $branches->map(function ($b) use ($activeBranchId, $hasIsActive, $staffCount, $activeOrders) {
                 return [
                     'id' => $b->id,
                     'name' => $b->name,
@@ -67,7 +65,12 @@ class BranchController extends Controller
                     'staff_count' => $staffCount,
                     'active_orders_count' => $activeOrders,
                 ];
-            })->values(),
+            })->values();
+
+        return response()->json([
+            'success' => true,
+            'branches' => $branchRows,
+            'data' => $branchRows,
             'active_branch_id' => (int) $activeBranchId,
             'total_branches' => $branches->count(),
             'active_branches' => $activeBranches,

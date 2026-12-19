@@ -35,19 +35,21 @@ class UserManagementController extends Controller
         $rolesQuery = Role::where('parent_id', parentId())
             ->whereNotIn(\DB::raw('LOWER(name)'), ['admin', 'super admin', 'super_admin', 'system admin', 'system_admin']);
 
-        $roles = $rolesQuery->orderBy('id', 'desc')
-            ->get()
-            ->map(function ($role) {
-                // Roles are Spatie roles: count users through model_has_roles (users has no role_id column).
-                $userCount = \DB::table('model_has_roles')
-                    ->where('role_id', $role->id)
-                    ->where('model_type', User::class)
-                    ->count();
+        $roleRows = $rolesQuery->with('permissions')->orderBy('id', 'desc')->get();
+        // Roles are Spatie roles: count users through model_has_roles (users has no role_id column),
+        // in one grouped query instead of one per role.
+        $userCounts = \DB::table('model_has_roles')
+            ->whereIn('role_id', $roleRows->pluck('id'))
+            ->where('model_type', User::class)
+            ->selectRaw('role_id, COUNT(*) as total')
+            ->groupBy('role_id')
+            ->pluck('total', 'role_id');
 
+        $roles = $roleRows->map(function ($role) use ($userCounts) {
                 return [
                     'id' => $role->id,
                     'name' => $role->name,
-                    'user_count' => $userCount,
+                    'user_count' => (int) ($userCounts[$role->id] ?? 0),
                     'permissions' => $role->permissions->pluck('id')->toArray(),
                 ];
             });
@@ -80,6 +82,7 @@ class UserManagementController extends Controller
         return response()->json([
             'success' => true,
             'roles' => $roles,
+            'data' => $roles,
             'all_permissions' => $allPermissions,
         ]);
     }

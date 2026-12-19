@@ -8,6 +8,8 @@ use Tests\TestCase;
 
 class CustomerMarketplaceTest extends TestCase
 {
+    use RefreshDatabase;
+
     /** @test */
     public function public_marketplace_returns_tailor_shops()
     {

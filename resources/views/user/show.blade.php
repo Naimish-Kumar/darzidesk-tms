@@ -38,7 +38,7 @@
             var qrContainer = document.getElementById("empCardQr");
             if (qrContainer) {
                 new QRCode(qrContainer, {
-                    text: {!! json_encode($qrPayload) !!},
+                    text: {!! json_encode($qrPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!},
                     width: 110,
                     height: 110,
                     colorDark : "#004D40",

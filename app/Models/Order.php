@@ -9,6 +9,26 @@ use App\Traits\ParentIdTrait;
 
 class Order extends Model
 {
+    protected static function booted()
+    {
+        static::creating(function (Order $order) {
+            if (empty($order->tracking_token)) {
+                $order->tracking_token = (string) \Illuminate\Support\Str::uuid();
+            }
+        });
+    }
+
+    /** Returns the public tracking token, creating and saving one for legacy orders that lack it. */
+    public function ensureTrackingToken(): string
+    {
+        if (empty($this->tracking_token)) {
+            $this->tracking_token = (string) \Illuminate\Support\Str::uuid();
+            $this->saveQuietly();
+        }
+
+        return $this->tracking_token;
+    }
+
     use HasFactory;
     use ParentIdTrait;
 
@@ -75,6 +95,15 @@ class Order extends Model
     public function invoices()
     {
         return $this->hasOne(Invoice::class, 'id', 'invoice');
+    }
+
+    /**
+     * The linked invoice regardless of the current user's shop scope (customer portal orders can
+     * belong to other shops). Eager-load as `billingInvoice.items` for list amounts without N+1.
+     */
+    public function billingInvoice()
+    {
+        return $this->hasOne(Invoice::class, 'id', 'invoice')->withoutGlobalScopes();
     }
 
     public function productionStage()

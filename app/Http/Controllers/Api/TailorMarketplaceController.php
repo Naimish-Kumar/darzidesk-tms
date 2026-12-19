@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\PaginatesResponses;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\TailorService;
@@ -10,6 +11,8 @@ use Illuminate\Http\Request;
 
 class TailorMarketplaceController extends Controller
 {
+    use PaginatesResponses;
+
     /**
      * Get categorized tailor shops for marketplace discovery
      */
@@ -40,7 +43,13 @@ class TailorMarketplaceController extends Controller
             });
         }
 
-        $allShops = $query->get()->map(function ($shop) {
+        // With ?page the shops are paginated (featured first, then best rated); the categorised
+        // lists below are built from the current page.
+        if ($this->wantsPagination()) {
+            $query->orderByDesc('is_featured')->orderByDesc('rating')->orderBy('id');
+        }
+        [$rows, $meta] = $this->fetchList($query);
+        $allShops = $rows->map(function ($shop) {
             return $this->formatShopData($shop);
         });
 
@@ -67,8 +76,8 @@ class TailorMarketplaceController extends Controller
                 'best_rated_tailors' => $bestRatedShops,
                 'all_shops' => $allShops,
                 'categories' => $categories,
-            ]
-        ]);
+            ],
+        ] + ($meta !== null ? ['meta' => $meta] : []));
     }
 
     /**

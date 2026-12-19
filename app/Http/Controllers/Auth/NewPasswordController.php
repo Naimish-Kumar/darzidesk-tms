@@ -21,7 +21,9 @@ class NewPasswordController extends Controller
     public function create(Request $request)
     {
         $user=\App\Models\User::find(1);
-        \App::setLocale($user->lang);
+        if ($user && !empty($user->lang)) {
+            \App::setLocale($user->lang);
+        }
         return view('auth.reset-password', ['request' => $request]);
     }
 

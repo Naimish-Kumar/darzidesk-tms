@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\PaginatesResponses;
 use App\Http\Controllers\Controller;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
 
 class SupplierController extends Controller
 {
+    use PaginatesResponses;
+
     public function index(Request $request)
     {
         $category = $request->query('category');
@@ -28,57 +31,11 @@ class SupplierController extends Controller
             });
         }
 
-        $suppliers = $query->orderBy('name', 'asc')->get();
+        $query->orderBy('name', 'asc')->orderBy('id', 'asc');
 
-        // Seed default demo suppliers if empty
-        if ($suppliers->isEmpty() && !$search && (!$category || $category === 'All')) {
-            $demoSuppliers = [
-                [
-                    'name' => 'Milanese Textiles Ltd',
-                    'category' => 'FABRIC',
-                    'specialization' => 'Specialization: Super 150s & Cashmere Blends',
-                    'contact_person' => 'Alessandro Rossi',
-                    'phone' => '+39 02 5551234',
-                    'email' => 'contact@milanese-textiles.it',
-                    'location' => 'Milan, IT',
-                    'status' => 'ACTIVE',
-                    'parent_id' => parentId(),
-                ],
-                [
-                    'name' => 'Savile Row Buttons',
-                    'category' => 'HARDWARE',
-                    'specialization' => 'Specialization: Engraved Horn & Gold Plated',
-                    'contact_person' => 'James Sterling',
-                    'phone' => '+44 20 79460912',
-                    'email' => 'orders@savilerowbuttons.co.uk',
-                    'location' => 'London, UK',
-                    'status' => 'ACTIVE',
-                    'parent_id' => parentId(),
-                ],
-                [
-                    'name' => 'Luxe Linings Int.',
-                    'category' => 'TRIMMINGS',
-                    'specialization' => 'Specialization: Silk & Bemberg Linings',
-                    'contact_person' => 'Marie Dubois',
-                    'phone' => '+33 4 72001122',
-                    'email' => 'sales@luxelinings.fr',
-                    'location' => 'Lyon, FR',
-                    'status' => 'ACTIVE',
-                    'parent_id' => parentId(),
-                ],
-            ];
+        [$suppliers, $meta] = $this->fetchList($query);
 
-            foreach ($demoSuppliers as $sup) {
-                Supplier::create($sup);
-            }
-
-            $suppliers = Supplier::where('parent_id', parentId())->orderBy('name', 'asc')->get();
-        }
-
-        return response()->json([
-            'success' => true,
-            'suppliers' => $suppliers,
-        ]);
+        return $this->listResponse($suppliers, $meta, 'suppliers');
     }
 
     public function store(Request $request)

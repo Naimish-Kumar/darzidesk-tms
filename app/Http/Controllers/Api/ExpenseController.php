@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\PaginatesResponses;
 use App\Http\Controllers\Controller;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
@@ -11,28 +12,31 @@ use Illuminate\Support\Facades\Auth;
 
 class ExpenseController extends Controller
 {
+    use PaginatesResponses;
+
     public function index()
     {
-        $currency_symbol = settings()['CURRENCY_SYMBOL'] ?? '₹';
-        $expenses = Expense::where('parent_id', parentId())
-            ->orderBy('id', 'desc')
-            ->get()
-            ->map(function($e) use ($currency_symbol) {
+        $currency_symbol = $this->currencySymbol();
+        $query = Expense::with('category')
+            ->where('parent_id', parentId())
+            ->orderBy('id', 'desc');
+        [$rows, $meta] = $this->fetchList($query);
+
+        $expenses = $rows->map(function($e) use ($currency_symbol) {
                 return [
                     'id' => $e->id,
                     'expense_id' => "#EXP" . $e->expense_id,
                     'title' => $e->title,
                     'amount' => $currency_symbol . number_format($e->amount, 2),
+                    'amount_value' => $this->moneyValue($e->amount),
                     'date' => $e->date,
+                    'category_id' => $e->category_id,
                     'category' => $e->category->name ?? 'Uncategorized',
                     'receipt' => !empty($e->receipt) ? asset('/storage/upload/receipt/' . $e->receipt) : null,
                 ];
             });
 
-        return response()->json([
-            'success' => true,
-            'data' => $expenses
-        ]);
+        return $this->listResponse($expenses, $meta, 'data', ['currency_symbol' => $currency_symbol]);
     }
 
     public function getCategories()

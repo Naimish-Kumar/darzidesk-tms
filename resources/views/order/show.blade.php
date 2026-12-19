@@ -111,8 +111,9 @@
                                 $waTrialUrl = \App\Helper\WhatsAppService::generateClickToChatUrl($waPhone, $waTrialMsg);
                                 $waPickupUrl = \App\Helper\WhatsAppService::generateClickToChatUrl($waPhone, $waPickupMsg);
 
-                                $trackingUrl = route('order.public.track', $order->tracking_token ?? $order->id);
-                                $qrReceiptUrl = route('order.public.qr-receipt', $order->tracking_token ?? $order->id);
+                                // Public links only ever use the unguessable tracking token, never the sequential id.
+                                $trackingUrl = $order->tracking_token ? route('order.public.track', $order->tracking_token) : null;
+                                $qrReceiptUrl = $order->tracking_token ? route('order.public.qr-receipt', $order->tracking_token) : null;
                             @endphp
                             <div class="mt-3 d-flex flex-wrap gap-2">
                                 <a href="{{ route('order.job_card', encrypt($order->id)) }}" target="_blank" class="btn btn-sm btn-primary">
@@ -142,12 +143,14 @@
                                     </ul>
                                 </div>
 
+                                @if ($trackingUrl)
                                 <a href="{{ $trackingUrl }}" target="_blank" class="btn btn-sm btn-outline-primary">
                                     <i class="ti ti-external-link me-1"></i> Public Track Portal
                                 </a>
                                 <a href="{{ $qrReceiptUrl }}" target="_blank" class="btn btn-sm btn-outline-dark">
                                     <i class="ti ti-qrcode me-1"></i> QR Receipt Tag
                                 </a>
+                                @endif
                             </div>
                         </div>
                     </div>

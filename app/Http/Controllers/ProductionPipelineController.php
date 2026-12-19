@@ -88,6 +88,14 @@ class ProductionPipelineController extends Controller
 
     public function updateStage(Request $request)
     {
+        if (\Auth::user()->type === 'customer'
+            || !\App\Http\Middleware\EnsureApiPermission::allows(\Auth::user(), ['edit order'])) {
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'code' => 'forbidden', 'message' => __('Permission denied.')], 403);
+            }
+            return redirect()->back()->with('error', __('Permission denied.'));
+        }
+
         $request->validate([
             'order_id' => 'required|integer',
             'stage_id' => 'required|integer',

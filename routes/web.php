@@ -52,7 +52,7 @@ require __DIR__ . '/auth.php';
 
 Route::get('/', [HomeController::class, 'index'])->middleware(['XSS',])->name('home');
 // Blog Management
-Route::middleware(['auth', 'XSS'])->group(function () {
+Route::middleware(['auth', 'XSS', 'subscription.active'])->group(function () {
     Route::get('blogs', [App\Http\Controllers\BlogController::class, 'adminIndex'])->name('blog.admin.index');
     Route::get('blog/create', [App\Http\Controllers\BlogController::class, 'create'])->name('blog.create');
     Route::post('blog/store', [App\Http\Controllers\BlogController::class, 'store'])->name('blog.store');
@@ -66,10 +66,10 @@ Route::get('/blog', [App\Http\Controllers\BlogController::class, 'index'])->name
 Route::get('/blog/{slug}', [App\Http\Controllers\BlogController::class, 'show'])->name('blog.show');
 
 // Public Self-Service Client Portal & Digital QR Receipt Routes
-Route::get('/track-order/{token?}', [\App\Http\Controllers\PublicOrderTrackingController::class, 'track'])->name('track.order');
-Route::post('/track-order/search', [\App\Http\Controllers\PublicOrderTrackingController::class, 'search'])->name('track.order.search');
-Route::get('/order/track/{token}', [\App\Http\Controllers\PublicOrderTrackingController::class, 'track'])->name('order.public.track');
-Route::get('/order/qr-receipt/{token}', [\App\Http\Controllers\PublicOrderTrackingController::class, 'qrReceipt'])->name('order.public.qr-receipt');
+Route::get('/track-order/{token?}', [\App\Http\Controllers\PublicOrderTrackingController::class, 'track'])->name('track.order')->middleware('throttle:30,1');
+Route::post('/track-order/search', [\App\Http\Controllers\PublicOrderTrackingController::class, 'search'])->name('track.order.search')->middleware('throttle:30,1');
+Route::get('/order/track/{token}', [\App\Http\Controllers\PublicOrderTrackingController::class, 'track'])->name('order.public.track')->middleware('throttle:30,1');
+Route::get('/order/qr-receipt/{token}', [\App\Http\Controllers\PublicOrderTrackingController::class, 'qrReceipt'])->name('order.public.qr-receipt')->middleware('throttle:30,1');
 // Public Pricing & Demo Lead Generation Routes
 Route::get('/pricing', [\App\Http\Controllers\LandingSegmentController::class, 'pricing'])->name('pricing.public');
 Route::post('/book-demo', [\App\Http\Controllers\DemoRequestController::class, 'store'])->name('demo.store');
@@ -112,6 +112,7 @@ Route::resource('users', UserController::class)->middleware(
     [
         'auth',
         'XSS',
+        'subscription.active',
     ]
 );
 
@@ -137,6 +138,7 @@ Route::group(
         'middleware' => [
             'auth',
             'XSS',
+            'subscription.active',
         ],
     ],
     function () {
@@ -157,6 +159,7 @@ Route::group(
         'middleware' => [
             'auth',
             'XSS',
+            'subscription.active',
         ],
     ],
     function () {
@@ -181,6 +184,7 @@ Route::group(
         'middleware' => [
             'auth',
             'XSS',
+            'subscription.active',
         ],
     ],
     function () {
@@ -216,6 +220,7 @@ Route::resource('permission', PermissionController::class)->middleware(
     [
         'auth',
         'XSS',
+        'subscription.active',
     ]
 );
 
@@ -223,6 +228,7 @@ Route::resource('role', RoleController::class)->middleware(
     [
         'auth',
         'XSS',
+        'subscription.active',
     ]
 );
 
@@ -231,6 +237,7 @@ Route::resource('note', NoticeBoardController::class)->middleware(
     [
         'auth',
         'XSS',
+        'subscription.active',
     ]
 );
 
@@ -239,6 +246,7 @@ Route::resource('contact', ContactController::class)->middleware(
     [
         'auth',
         'XSS',
+        'subscription.active',
     ]
 );
 
@@ -249,6 +257,7 @@ Route::group(
         'middleware' => [
             'auth',
             'XSS',
+            'subscription.active',
         ],
     ],
     function () {
@@ -370,6 +379,7 @@ Route::group(
         'middleware' => [
             'auth',
             'XSS',
+            'subscription.active',
         ],
     ],
     function () {
@@ -379,9 +389,9 @@ Route::group(
         Route::get('subscription/{id}/paypal/{status}', [PaymentController::class, 'subscriptionPaypalStatus'])->name('subscription.paypal.status');
         Route::post('subscription/{id}/{user_id}/manual-assign-package', [PaymentController::class, 'subscriptionManualAssignPackage'])->name('subscription.manual_assign_package');
         Route::get('subscription/flutterwave/{sid}/{tx_ref}', [PaymentController::class, 'subscriptionFlutterwave'])->name('subscription.flutterwave');
-        Route::post('/subscription-pay-with-paystack', [PaymentController::class, 'subscriptionPayWithPaystack'])->name('subscription.pay.with.paystack')->middleware(['auth', 'XSS']);
+        Route::post('/subscription-pay-with-paystack', [PaymentController::class, 'subscriptionPayWithPaystack'])->name('subscription.pay.with.paystack')->middleware(['auth', 'XSS', 'subscription.active']);
         Route::get('/subscription/paystack/{pay_id}/{plan_id}', [PaymentController::class, 'getsubscriptionsPaymentStatus'])->name('subscription.paystack');
-        Route::post('/subscription-pay-with-razorpay', [PaymentController::class, 'subscriptionPayWithRazorpay'])->name('subscription.pay.with.razorpay')->middleware(['auth', 'XSS']);
+        Route::post('/subscription-pay-with-razorpay', [PaymentController::class, 'subscriptionPayWithRazorpay'])->name('subscription.pay.with.razorpay')->middleware(['auth', 'XSS', 'subscription.active']);
         Route::get('/subscription/razorpay/{payment_id}', [PaymentController::class, 'getSubscriptionPaymentStatusRazorpay'])->name('subscription.razorpay');
     }
 );
@@ -391,6 +401,7 @@ Route::resource('notification', NotificationController::class)->middleware(
     [
         'auth',
         'XSS',
+        'subscription.active',
 
     ]
 );
@@ -406,6 +417,7 @@ Route::resource('FAQ', FAQController::class)->middleware(
     [
         'auth',
         'XSS',
+        'subscription.active',
     ]
 );
 
@@ -414,6 +426,7 @@ Route::resource('homepage', HomePageController::class)->middleware(
     [
         'auth',
         'XSS',
+        'subscription.active',
     ]
 );
 //-------------------------------FAQ-------------------------------------------
@@ -421,6 +434,7 @@ Route::resource('pages', PageController::class)->middleware(
     [
         'auth',
         'XSS',
+        'subscription.active',
     ]
 );
 
@@ -429,6 +443,7 @@ Route::resource('authPage', AuthPageController::class)->middleware(
     [
         'auth',
         'XSS',
+        'subscription.active',
     ]
 );
 
@@ -437,6 +452,7 @@ Route::resource('customer', CustomerController::class)->middleware(
     [
         'auth',
         'XSS',
+        'subscription.active',
     ]
 );
 
@@ -445,6 +461,7 @@ Route::resource('expense', ExpenseController::class)->middleware(
     [
         'auth',
         'XSS',
+        'subscription.active',
     ]
 );
 
@@ -453,6 +470,7 @@ Route::resource('measurement-unit', MeasurementUnitController::class)->middlewar
     [
         'auth',
         'XSS',
+        'subscription.active',
     ]
 );
 //-------------------------------Tax-------------------------------------------
@@ -460,6 +478,7 @@ Route::resource('tax', TaxController::class)->middleware(
     [
         'auth',
         'XSS',
+        'subscription.active',
     ]
 );
 //-------------------------------Cloth Type-------------------------------------------
@@ -468,6 +487,7 @@ Route::group(
         'middleware' => [
             'auth',
             'XSS',
+            'subscription.active',
         ],
     ],
     function () {
@@ -483,6 +503,7 @@ Route::group(
         'middleware' => [
             'auth',
             'XSS',
+            'subscription.active',
         ],
     ],
     function () {
@@ -497,6 +518,7 @@ Route::group(
         'middleware' => [
             'auth',
             'XSS',
+            'subscription.active',
         ],
     ],
     function () {
@@ -517,6 +539,7 @@ Route::group(
         'middleware' => [
             'auth',
             'XSS',
+            'subscription.active',
         ],
     ],
     function () {
@@ -548,6 +571,7 @@ Route::group(
         'middleware' => [
             'auth',
             'XSS',
+            'subscription.active',
         ],
     ],
     function () {
@@ -562,6 +586,7 @@ Route::group(
         'middleware' => [
             'auth',
             'XSS',
+            'subscription.active',
         ],
     ],
     function () {

@@ -45,7 +45,7 @@
             <div><span class="bold">Stage:</span> {{ $order->productionStage->name ?? 'Pending' }}</div>
         </div>
         <div class="qr">
-            <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data={{ urlencode($order->tracking_token ?? $order->order_id) }}" alt="QR">
+            <img src="{{ \App\Support\Qr::dataUri($order->tracking_token ?? $order->order_id, 100) }}" width="100" height="100" alt="QR">
         </div>
     </div>
 

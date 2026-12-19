@@ -27,8 +27,9 @@ class QrCodeController extends Controller
 
             return response($svg)->header('Content-Type', 'image/svg+xml');
         } catch (\Exception $e) {
-            $url = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' . urlencode($code);
-            return redirect($url);
+            report($e);
+
+            return response()->json(['success' => false, 'message' => 'Could not generate QR code.'], 500);
         }
     }
 
@@ -71,7 +72,7 @@ class QrCodeController extends Controller
                 'production_stage_id' => $order->production_stage_id ?? 1,
                 'stage_name' => $order->productionStage->name ?? 'Cutting & Trimming',
                 'deadline' => $order->deadline_date ?? now()->addDays(7)->format('Y-m-d'),
-                'tracking_token' => $order->tracking_token ?? 'TRK-' . $order->id,
+                'tracking_token' => $order->ensureTrackingToken(),
                 'total_amount' => $this->orderAmount($order),
             ],
         ]);
