@@ -168,12 +168,18 @@ class Msg91Service
                     'req_id' => $reqId,
                 ], now()->addMinutes($expiryMinutes));
 
+                Log::info('MSG91 widget sendOtp succeeded', [
+                    'phone_suffix' => substr($formattedPhone, -4),
+                    'req_id' => $reqId,
+                ]);
+
                 return [
                     'success' => true,
                     'message' => 'Verification code sent to your mobile number.',
                     'phone_number' => $formattedPhone,
                     'req_id' => $reqId,
                     'test_mode' => false,
+                    'channel' => 'widget',
                 ];
             }
 
@@ -209,7 +215,8 @@ class Msg91Service
             'otp_length' => 6,
             'otp_expiry' => $expiryMinutes,
         ];
-        if (!empty($this->senderId)) {
+        // Omit placeholder/unapproved DDLJOY sender override so MSG91 uses the template's DLT sender.
+        if (!empty($this->senderId) && strtoupper($this->senderId) !== 'DDLJOY') {
             $queryParams['sender'] = $this->senderId;
         }
 
@@ -231,14 +238,28 @@ class Msg91Service
                     'req_id' => $reqId,
                 ], now()->addMinutes($expiryMinutes));
 
+                Log::info('MSG91 template sendOtp succeeded', [
+                    'phone_suffix' => substr($formattedPhone, -4),
+                    'req_id' => $reqId,
+                ]);
+
                 return [
                     'success' => true,
                     'message' => 'Verification code sent to your mobile number.',
                     'phone_number' => $formattedPhone,
                     'req_id' => $reqId,
                     'test_mode' => false,
+                    'channel' => 'template',
                 ];
             }
+
+            Log::warning('MSG91 template sendOtp failed', [
+                'phone_suffix' => substr($formattedPhone, -4),
+                'status' => $response->status(),
+                'type' => $body['type'] ?? null,
+                'code' => $body['code'] ?? null,
+                'message' => $body['message'] ?? $body['msg'] ?? null,
+            ]);
 
             return [
                 'success' => false,
