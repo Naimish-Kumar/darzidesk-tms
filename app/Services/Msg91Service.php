@@ -88,7 +88,17 @@ class Msg91Service
         }
 
         if ($this->isWidgetConfigured()) {
-            return $this->sendWidgetOtp($formattedPhone, $expiryMinutes);
+            $widgetResult = $this->sendWidgetOtp($formattedPhone, $expiryMinutes);
+            if ($widgetResult['success']) {
+                return $widgetResult;
+            }
+            if (!empty($this->authKey) && !empty($this->templateId)) {
+                Log::info('MSG91 widget failed, falling back to template OTP', [
+                    'phone_suffix' => substr($formattedPhone, -4),
+                ]);
+                return $this->sendTemplateOtp($formattedPhone, $expiryMinutes);
+            }
+            return $widgetResult;
         }
 
         if (!empty($this->authKey) && !empty($this->templateId)) {
@@ -128,14 +138,31 @@ class Msg91Service
                 $fallback = Http::withHeaders($headers)
                     ->timeout(12)
                     ->post('https://api.msg91.com/api/v5/widget/sendOtp', $payload);
-                if ($fallback->successful()) {
+                $fallbackBody = $fallback->json() ?? [];
+                $fallbackOk = $fallback->successful() && (
+                    (isset($fallbackBody['type']) && strtolower($fallbackBody['type']) === 'success') ||
+                    (isset($fallbackBody['status']) && strtolower($fallbackBody['status']) === 'success') ||
+                    isset($fallbackBody['reqId']) ||
+                    isset($fallbackBody['messageId'])
+                );
+                if ($fallbackOk) {
                     $response = $fallback;
-                    $body = $fallback->json() ?? [];
+                    $body = $fallbackBody;
                 }
             }
 
-            if ($response->successful() && isset($body['type']) && strtolower($body['type']) === 'success') {
-                $reqId = $body['message'] ?? $body['reqId'] ?? null;
+            $isSuccess = $response->successful() && (
+                (isset($body['type']) && strtolower($body['type']) === 'success') ||
+                (isset($body['status']) && strtolower($body['status']) === 'success') ||
+                isset($body['reqId']) ||
+                isset($body['messageId'])
+            );
+
+            if ($isSuccess) {
+                $reqId = $body['reqId'] ?? $body['messageId'] ?? $body['request_id'] ?? null;
+                if (empty($reqId) && !empty($body['message']) && is_string($body['message']) && !str_contains($body['message'], ' ')) {
+                    $reqId = $body['message'];
+                }
                 Cache::put($this->cacheKey($formattedPhone), [
                     'otp' => null,
                     'req_id' => $reqId,
@@ -154,6 +181,8 @@ class Msg91Service
                 'phone_suffix' => substr($formattedPhone, -4),
                 'status' => $response->status(),
                 'type' => $body['type'] ?? null,
+                'code' => $body['code'] ?? null,
+                'message' => $body['message'] ?? $body['msg'] ?? null,
             ]);
 
             return [
