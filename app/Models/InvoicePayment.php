@@ -28,9 +28,13 @@ class InvoicePayment extends Model
         'invoice_id',
         'transaction_id',
         'payment_type',
+        'amount',
         'payment_date',
         'notes',
         'parent_id',
+        'payment_status',
+        'receipt',
+        'invoice_transactions_id',
     ];
 
 

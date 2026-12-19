@@ -18,11 +18,19 @@ class Appointment extends Model
         'status',
         'notes',
         'parent_id',
+        'tailor_id',
+        'service_type',
     ];
 
+    /** customer_id holds users.id (see 2026_12_18_100100 migration). */
     public function customer()
     {
-        return $this->belongsTo(Customer::class, 'customer_id');
+        return $this->belongsTo(User::class, 'customer_id');
+    }
+
+    public function tailor()
+    {
+        return $this->belongsTo(User::class, 'tailor_id');
     }
 
     public function order()

@@ -5,6 +5,16 @@
 
     RewriteEngine On
 
+    # --- Security: this app is served from the project root, so block everything that is not meant to be public ---
+    # Dotfiles and dot-folders (.env, .git, .vscode ...), except ACME challenges.
+    RewriteRule (^|/)\.(?!well-known/) - [F,L]
+    # Framework source, config, dependencies and private storage (sessions, logs, cache).
+    RewriteRule ^(app|bootstrap|config|database|lang|resources|routes|tests|vendor|node_modules|docs|darzidesk_app|darzidesk\ UI|darzidesk_screenshot|playwright-report|test-results|storage/(framework|logs|app))(/|$) - [F,L,NC]
+    # Root-level project files.
+    RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|webpack\.mix\.js|tailwind\.config\.js|playwright\.config\.js|[^/]+\.md)$ - [F,L,NC]
+    # Never execute scripts from upload folders.
+    RewriteRule ^(public/)?storage/.*\.(php[0-9]?|phtml|phar|pht|shtml|cgi|pl|py|sh)$ - [F,L,NC]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

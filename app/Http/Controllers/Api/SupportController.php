@@ -18,19 +18,6 @@ class SupportController extends Controller
             ->orderBy('id', 'desc')
             ->get();
 
-        // Fallback: If no support tickets exist yet for tenant, create welcome ticket
-        if ($tickets->isEmpty()) {
-            $welcome = Support::create([
-                'subject' => 'Welcome to DarziDesk Helpdesk & Support',
-                'priority' => 'medium',
-                'status' => 'pending',
-                'created_id' => auth()->id() ?? 1,
-                'parent_id' => $parentId,
-                'description' => 'Feel free to submit tickets for hardware integration, billing inquiries, or tailor app assistance.',
-            ]);
-            $tickets = collect([$welcome]);
-        }
-
         $formatted = $tickets->map(function ($t) {
             return [
                 'id' => $t->id,
@@ -58,7 +45,7 @@ class SupportController extends Controller
             'subject' => $request->subject,
             'priority' => $request->priority,
             'status' => 'pending',
-            'created_id' => auth()->id() ?? 1,
+            'created_id' => auth()->id(),
             'parent_id' => parentId(),
             'description' => $request->description,
         ]);
@@ -76,10 +63,6 @@ class SupportController extends Controller
         $ticket = Support::where('parent_id', $parentId)
             ->with(['createdUser', 'assignUser', 'reply.user'])
             ->find($id);
-
-        if (!$ticket) {
-            $ticket = Support::with(['createdUser', 'assignUser', 'reply.user'])->first();
-        }
 
         if (!$ticket) {
             return response()->json(['success' => false, 'message' => 'Ticket not found'], 404);
@@ -115,7 +98,7 @@ class SupportController extends Controller
         $request->validate(['description' => 'required|string']);
 
         $parentId = parentId();
-        $ticket = Support::where('parent_id', $parentId)->find($id) ?? Support::first();
+        $ticket = Support::where('parent_id', $parentId)->find($id);
 
         if (!$ticket) {
             return response()->json(['success' => false, 'message' => 'Ticket not found'], 404);
@@ -123,8 +106,9 @@ class SupportController extends Controller
 
         $reply = SupportReply::create([
             'support_id' => $ticket->id,
-            'user_id' => auth()->id() ?? 1,
+            'user_id' => auth()->id(),
             'description' => $request->description,
+            'parent_id' => $parentId,
         ]);
 
         return response()->json([

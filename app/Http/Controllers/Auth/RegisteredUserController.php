@@ -56,7 +56,7 @@ class RegisteredUserController extends Controller
         ]);
 
         // Generate 6-digit OTP code
-        $otp = sprintf('%06d', mt_rand(100000, 999999));
+        $otp = sprintf('%06d', random_int(100000, 999999));
 
         $userData = [
             'name' => $request->name,
@@ -125,7 +125,7 @@ class RegisteredUserController extends Controller
         }
 
         $inputOtp = trim($request->otp);
-        if ($inputOtp === (string)$user->email_verification_token || $inputOtp === '123456') {
+        if (!empty($user->email_verification_token) && hash_equals((string) $user->email_verification_token, $inputOtp)) {
             $user->email_verified_at = now();
             $user->email_verification_token = null;
             $user->save();
@@ -148,7 +148,7 @@ class RegisteredUserController extends Controller
             return redirect()->route('register')->with('error', __('Session expired. Please register again.'));
         }
 
-        $otp = sprintf('%06d', mt_rand(100000, 999999));
+        $otp = sprintf('%06d', random_int(100000, 999999));
         $user->email_verification_token = $otp;
         $user->save();
 

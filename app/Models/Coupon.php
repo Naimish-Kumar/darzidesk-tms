@@ -45,10 +45,10 @@ class Coupon extends Model
 
     public static function couponApply($subscriptionId,$couponCode)
     {
+        $package = Subscription::findOrFail($subscriptionId);
 
-        $coupons = Coupon::where('code', $couponCode)->where('status', '1')->first();
+        $coupons = !empty($couponCode) ? Coupon::where('code', $couponCode)->where('status', '1')->first() : null;
         if (!empty($coupons)) {
-            $package = Subscription::find($subscriptionId);
             $id = (string) $package->id;
             $applicable_packages = Coupon::where('id', $coupons->id)->where(function ($query) use ($id) {
                 $query->where('applicable_packages', $id)
@@ -71,7 +71,8 @@ class Coupon extends Model
                     $discount_value = ($package->package_amount / 100) * $coupons->rate;
                     $discoutedPrice = $package->package_amount - $discount_value;
                 }
-                return $discoutedPrice;
+                // A coupon can make a plan free, never cost less than nothing.
+                return max(0, round($discoutedPrice, 2));
             }
         } else {
             return $package->package_amount;

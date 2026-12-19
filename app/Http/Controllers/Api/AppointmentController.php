@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
-use App\Models\Customer;
+use App\Models\User;
 use App\Models\Order;
 use Illuminate\Http\Request;
 
@@ -12,30 +12,35 @@ class AppointmentController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Appointment::where('parent_id', parentId())
-            ->with(['customer', 'order']);
+        // appointments.customer_id is a users.id (Appointment::customer() points at the customers
+        // table, which has no name/phone), so customers are loaded from users here.
+        $query = Appointment::where('parent_id', parentId())->with(['order']);
 
         if ($request->has('status') && !empty($request->status)) {
             $query->where('status', $request->status);
         }
 
-        $appointments = $query->orderBy('appointment_date', 'asc')
+        $rows = $query->orderBy('appointment_date', 'asc')
             ->orderBy('id', 'desc')
-            ->get()
-            ->map(function ($a) {
-                return [
-                    'id' => $a->id,
-                    'customer_id' => $a->customer_id,
-                    'customer_name' => $a->customer->name ?? 'Guest',
-                    'customer_phone' => $a->customer->phone_number ?? '',
-                    'order_id' => $a->order->order_id ?? '-',
-                    'appointment_date' => $a->appointment_date,
-                    'appointment_time' => $a->appointment_time ?? '10:00 AM',
-                    'type' => $a->type,
-                    'status' => $a->status,
-                    'notes' => $a->notes,
-                ];
-            });
+            ->get();
+        $customers = User::whereIn('id', $rows->pluck('customer_id')->unique())->get()->keyBy('id');
+
+        $appointments = $rows->map(function ($a) use ($customers) {
+            $customer = $customers->get($a->customer_id);
+            return [
+                'id' => $a->id,
+                'customer_id' => $a->customer_id,
+                'customer_name' => $customer->name ?? 'Guest',
+                'customer_phone' => $customer->phone_number ?? '',
+                'order_id' => $a->order->order_id ?? '-',
+                'appointment_date' => $a->appointment_date,
+                'appointment_time' => $a->appointment_time ?? '10:00 AM',
+                'type' => $a->type,
+                'service_type' => $a->service_type,
+                'status' => $a->status,
+                'notes' => $a->notes,
+            ];
+        });
 
         return response()->json(['success' => true, 'appointments' => $appointments]);
     }
@@ -44,13 +49,33 @@ class AppointmentController extends Controller
     {
         $request->validate([
             'customer_id' => 'required|integer',
+            'order_id' => 'nullable|integer',
             'appointment_date' => 'required|date',
             'type' => 'required|in:in_store_fitting,home_pickup,trial,consultation',
         ]);
 
-        $appointment = Appointment::create([
-            'customer_id' => $request->customer_id,
-            'order_id' => $request->order_id,
+        $customer = User::where('id', $request->customer_id)
+            ->where('parent_id', parentId())
+            ->where('type', 'customer')
+            ->first();
+        if (!$customer) {
+            return response()->json(['success' => false, 'message' => 'Customer not found'], 404);
+        }
+
+        $orderId = null;
+        if ($request->filled('order_id')) {
+            $order = Order::where('parent_id', parentId())->find($request->order_id);
+            if (!$order) {
+                return response()->json(['success' => false, 'message' => 'Order not found'], 404);
+            }
+            $orderId = $order->id;
+        }
+
+        $appointment = new Appointment();
+        $appointment->forceFill([
+            'customer_id' => $customer->id,
+            'order_id' => $orderId,
+            'tailor_id' => parentId(),
             'appointment_date' => $request->appointment_date,
             'appointment_time' => $request->appointment_time ?? '11:00 AM',
             'type' => $request->type,
@@ -58,11 +83,12 @@ class AppointmentController extends Controller
             'notes' => $request->notes,
             'parent_id' => parentId(),
         ]);
+        $appointment->save();
 
         // Dispatch FCM Push Notification to Customer
         try {
             NotificationController::createNotification(
-                $request->customer_id,
+                $customer->id,
                 'appointment',
                 '📅 Appointment Scheduled',
                 "Your fitting appointment has been scheduled for {$request->appointment_date} at " . ($request->appointment_time ?? '11:00 AM') . ".",
@@ -77,7 +103,8 @@ class AppointmentController extends Controller
 
     public function updateStatus(Request $request, $id)
     {
-        $request->validate(['status' => 'required|in:scheduled,completed,cancelled']);
+        // "pending" = customer request from the portal; the shop confirms it by moving it to "scheduled".
+        $request->validate(['status' => 'required|in:pending,scheduled,completed,cancelled']);
 
         $appointment = Appointment::where('parent_id', parentId())->findOrFail($id);
         $appointment->status = $request->status;

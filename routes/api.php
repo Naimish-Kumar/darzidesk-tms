@@ -19,20 +19,29 @@ use Illuminate\Validation\ValidationException;
 
 Route::post('/social-login', function (Request $request) {
     $request->validate([
-        'provider' => 'required|string',
-        'email' => 'required|email',
-        'provider_id' => 'required|string',
+        'provider' => 'required|string|in:google,apple',
+        'id_token' => 'required|string',
         'name' => 'nullable|string',
     ]);
 
-    $user = User::where('email', $request->email)->first();
+    // Never trust the email sent by the client: it must come from a verified provider token.
+    $identity = \App\Services\SocialTokenVerifier::verify($request->provider, $request->id_token);
+    if (!$identity) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Could not verify your sign-in with ' . ucfirst($request->provider) . '. Please try again.',
+        ], 401);
+    }
+    $email = $identity['email'];
+
+    $user = User::where('email', $email)->first();
 
     if (!$user) {
-        $nameParts = explode('@', $request->email);
+        $nameParts = explode('@', $email);
         $userType = in_array($request->type, ['owner', 'customer']) ? $request->type : 'owner';
         $user = User::create([
-            'name' => !empty($request->name) ? $request->name : ucfirst($nameParts[0]),
-            'email' => $request->email,
+            'name' => !empty($request->name) ? $request->name : ($identity['name'] ?? ucfirst($nameParts[0])),
+            'email' => $email,
             'password' => Hash::make(Str::random(16)),
             'type' => $userType,
             'lang' => 'en',
@@ -40,6 +49,10 @@ Route::post('/social-login', function (Request $request) {
         ]);
         $user->parent_id = $user->id;
         $user->save();
+    }
+
+    if (in_array($user->type, ['super admin'], true)) {
+        return response()->json(['success' => false, 'message' => 'Please sign in to this account with your password.'], 403);
     }
 
     if (isset($user->is_active) && $user->is_active == 0) {
@@ -70,7 +83,7 @@ Route::post('/social-login', function (Request $request) {
             'parent_id' => $user->parent_id ?? 1,
         ]
     ]);
-});
+})->middleware('throttle:10,1');
 
 Route::post('/login', function (Request $request) {
     $request->validate([
@@ -117,7 +130,7 @@ Route::post('/login', function (Request $request) {
             'created_at' => $user->created_at,
         ]
     ]);
-});
+})->middleware('throttle:10,1');
 
 Route::post('/register', function (Request $request) {
     $request->validate([
@@ -126,7 +139,8 @@ Route::post('/register', function (Request $request) {
         'password' => 'required|string|min:8|confirmed',
     ]);
 
-    $type = $request->type ?? 'owner';
+    // Public sign-up only ever creates shop owners. Customers use /register/customer.
+    $type = 'owner';
     $user = User::create([
         'name' => $request->name,
         'email' => $request->email,
@@ -158,7 +172,7 @@ Route::post('/register', function (Request $request) {
             'created_at' => $user->created_at,
         ]
     ]);
-});
+})->middleware('throttle:5,1');
 
 Route::post('/forgot-password', function (Request $request) {
     $request->validate(['email' => 'required|email']);
@@ -167,7 +181,7 @@ Route::post('/forgot-password', function (Request $request) {
         return response()->json(['success' => false, 'message' => 'Email address not found'], 404);
     }
 
-    $token = (string) rand(100000, 999999);
+    $token = (string) random_int(100000, 999999);
     try {
         DB::table('password_resets')->updateOrInsert(
             ['email' => $user->email],
@@ -194,10 +208,9 @@ Route::post('/forgot-password', function (Request $request) {
     return response()->json([
         'success' => true,
         'message' => 'Password reset OTP code sent to ' . $user->email,
-        'otp' => $token, // Provided for easy development & mobile testing
         'email_sent' => $emailSent,
     ]);
-});
+})->middleware('throttle:5,1');
 
 Route::post('/send-otp', function (Request $request) {
     $request->validate([
@@ -217,7 +230,7 @@ Route::post('/send-otp', function (Request $request) {
         }
     }
 
-    $otp = sprintf("%06d", mt_rand(100000, 999999));
+    $otp = sprintf("%06d", random_int(100000, 999999));
     $cacheKey = 'otp_' . $purpose . '_' . $request->email;
 
     \Illuminate\Support\Facades\Cache::put($cacheKey, $otp, now()->addMinutes(10));
@@ -259,10 +272,9 @@ Route::post('/send-otp', function (Request $request) {
     return response()->json([
         'success' => true,
         'message' => 'Verification code sent to ' . $request->email,
-        'otp' => $otp,
         'email_sent' => $emailSent,
     ]);
-});
+})->middleware('throttle:5,1');
 
 Route::post('/verify-otp', function (Request $request) {
     $request->validate([
@@ -286,7 +298,7 @@ Route::post('/verify-otp', function (Request $request) {
         'success' => true,
         'message' => 'OTP verified successfully.'
     ]);
-});
+})->middleware('throttle:10,1');
 
 Route::post('/reset-password', function (Request $request) {
     $request->validate([
@@ -305,15 +317,19 @@ Route::post('/reset-password', function (Request $request) {
         $resetRecord = DB::table('password_reset_tokens')->where('email', $user->email)->first();
     }
 
-    if (!$resetRecord || !Hash::check($request->otp, $resetRecord->token)) {
-        // Fallback check if plain text OTP matched
-        if (!$resetRecord || $resetRecord->token !== $request->otp) {
-            return response()->json(['success' => false, 'message' => 'Invalid or expired OTP code'], 400);
-        }
+    $otpExpired = !$resetRecord
+        || empty($resetRecord->created_at)
+        || \Carbon\Carbon::parse($resetRecord->created_at)->lt(now()->subMinutes(15));
+
+    if ($otpExpired || !Hash::check((string) $request->otp, $resetRecord->token)) {
+        return response()->json(['success' => false, 'message' => 'Invalid or expired OTP code'], 400);
     }
 
     $user->password = Hash::make($request->password);
     $user->save();
+
+    // Sign out every device that was using the old password.
+    $user->tokens()->delete();
 
     try {
         DB::table('password_resets')->where('email', $user->email)->delete();
@@ -321,10 +337,10 @@ Route::post('/reset-password', function (Request $request) {
     } catch (\Throwable $e) {}
 
     return response()->json(['success' => true, 'message' => 'Password reset successfully. You can now log in.']);
-});
+})->middleware('throttle:5,1');
 
 // Customer Self-Registration
-Route::post('/register/customer', [\App\Http\Controllers\Api\CustomerPortalController::class, 'registerCustomer']);
+Route::post('/register/customer', [\App\Http\Controllers\Api\CustomerPortalController::class, 'registerCustomer'])->middleware('throttle:5,1');
 
 // Public Order Tracking Endpoint (supports UUID tracking token or Order ID)
 Route::get('/orders/track/{token}', function ($token) {
@@ -359,13 +375,10 @@ Route::get('/marketplace/shops', [\App\Http\Controllers\Api\TailorMarketplaceCon
 Route::get('/marketplace/categories', [\App\Http\Controllers\Api\TailorMarketplaceController::class, 'categories']);
 Route::get('/marketplace/shops/{id}', [\App\Http\Controllers\Api\TailorMarketplaceController::class, 'show']);
 
-// Public Read-Only Catalog & Settings Endpoints
-Route::get('/tailor-services', [\App\Http\Controllers\Api\TailorServiceController::class, 'index']);
-Route::get('/cloth-types', [\App\Http\Controllers\Api\ClothTypeController::class, 'index']);
-Route::get('/measurement-units', [\App\Http\Controllers\Api\MeasurementUnitController::class, 'index']);
-Route::get('/settings', [\App\Http\Controllers\Api\SettingController::class, 'index']);
+// Catalog & settings endpoints (/tailor-services, /cloth-types, /measurement-units, /settings) are
+// shop-scoped (parentId()) and the app only calls them after login, so they live in the auth group below.
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'customer.restrict'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index']);
 
     // FCM Push Notification Token Storage & Testing
@@ -382,6 +395,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     Route::post('/test-push-notification', function (Request $request) {
+        abort_unless(config('app.debug'), 404);
         $user = $request->user();
         $token = $request->fcm_token ?? $user->fcm_token;
 
@@ -436,6 +450,9 @@ Route::middleware('auth:sanctum')->group(function () {
         $request->user()->currentAccessToken()->delete();
         return response()->json(['success' => true, 'message' => 'Logged out successfully']);
     });
+    // Account deletion (Play Store / App Store requirement); customers may call it too.
+    Route::post('/account/delete', [\App\Http\Controllers\Api\AccountController::class, 'destroy'])->middleware('throttle:5,1');
+
     Route::get('/profile', function (Request $request) {
         $user = $request->user();
         $profileUrl = !empty($user->profile) ? asset('/storage/upload/profile/' . $user->profile) : null;
@@ -465,9 +482,13 @@ Route::middleware('auth:sanctum')->group(function () {
         $request->validate([
             'name' => 'nullable|string',
             'email' => 'nullable|email|unique:users,email,' . $user->id,
-            'profile_image' => 'nullable|image|max:10240',
-            'logo' => 'nullable|image|max:10240',
-            'shop_logo' => 'nullable|image|max:10240',
+            // Only raster images; the server picks the extension from the file contents (hashName),
+            // so a renamed script can never be saved as an executable .php file.
+            'profile_image' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
+            'profile' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
+            'logo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
+            'shop_logo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
+            'bio' => 'nullable|string|max:1000',
         ]);
 
         if ($request->has('name')) $user->name = $request->name;
@@ -482,7 +503,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         if ($request->hasFile('profile_image') || $request->hasFile('profile')) {
             $file = $request->file('profile_image') ?? $request->file('profile');
-            $filename = time() . '_' . $user->id . '.' . $file->getClientOriginalExtension();
+            $filename = $file->hashName();
             $dir = public_path('storage/upload/profile');
             if (!file_exists($dir)) {
                 mkdir($dir, 0777, true);
@@ -493,7 +514,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         if ($request->hasFile('logo') || $request->hasFile('shop_logo')) {
             $file = $request->file('logo') ?? $request->file('shop_logo');
-            $filename = 'logo_' . time() . '_' . $user->id . '.' . $file->getClientOriginalExtension();
+            $filename = 'logo_' . $file->hashName();
             $dir = public_path('storage/upload/profile');
             if (!file_exists($dir)) {
                 mkdir($dir, 0777, true);
@@ -536,9 +557,12 @@ Route::middleware('auth:sanctum')->group(function () {
             'business_name' => 'nullable|string|max:255',
             'address' => 'nullable|string|max:1000',
             'shop_address' => 'nullable|string|max:1000',
-            'email' => 'nullable|email',
+            'email' => 'nullable|email|unique:users,email,' . $user->id,
             'phone_number' => 'nullable|string',
             'city' => 'nullable|string',
+            'logo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
+            'shop_logo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
+            'bio' => 'nullable|string|max:1000',
         ]);
 
         if ($request->has('name')) $user->name = $request->name;
@@ -562,8 +586,7 @@ Route::middleware('auth:sanctum')->group(function () {
         if ($request->hasFile('logo') || $request->hasFile('shop_logo')) {
             $file = $request->file('logo') ?? $request->file('shop_logo');
             if ($file && $file->isValid()) {
-                $ext = $file->getClientOriginalExtension() ?: ($file->guessExtension() ?: 'png');
-                $filename = 'logo_' . time() . '_' . $user->id . '.' . $ext;
+                $filename = 'logo_' . $file->hashName();
                 $dir = public_path('storage/upload/profile');
                 if (!file_exists($dir)) {
                     mkdir($dir, 0777, true);
@@ -609,6 +632,9 @@ Route::middleware('auth:sanctum')->group(function () {
         }
         $user->password = Hash::make($request->new_password);
         $user->save();
+        // Keep the current device signed in, sign out every other device.
+        $currentTokenId = optional($user->currentAccessToken())->id;
+        $user->tokens()->when($currentTokenId, fn ($q) => $q->where('id', '!=', $currentTokenId))->delete();
         return response()->json(['success' => true, 'message' => 'Password changed successfully']);
     });
 
@@ -666,6 +692,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Cloth Type Routes
     Route::get('/cloth-types', [\App\Http\Controllers\Api\ClothTypeController::class, 'index']);
     Route::post('/cloth-types', [\App\Http\Controllers\Api\ClothTypeController::class, 'store']);
+    Route::get('/cloth-types/{id}', [\App\Http\Controllers\Api\ClothTypeController::class, 'show'])->whereNumber('id');
     Route::put('/cloth-types/{id}', [\App\Http\Controllers\Api\ClothTypeController::class, 'update']);
     Route::delete('/cloth-types/{id}', [\App\Http\Controllers\Api\ClothTypeController::class, 'destroy']);
     
@@ -692,7 +719,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/subscriptions/paypal-config', [\App\Http\Controllers\Api\SubscriptionController::class, 'getPaypalConfig']);
     Route::post('/subscriptions/verify-paypal', [\App\Http\Controllers\Api\SubscriptionController::class, 'verifyPaypalPayment']);
     Route::get('/subscription-transactions', [\App\Http\Controllers\Api\SubscriptionController::class, 'transactions']);
-    Route::post('/subscriptions/{id}/activate-mock', [\App\Http\Controllers\Api\SubscriptionController::class, 'activateMock']);
 
     // User Management Routes
     Route::get('/user-management/roles', [\App\Http\Controllers\Api\UserManagementController::class, 'getRoles']);
@@ -711,6 +737,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/production/kanban', [\App\Http\Controllers\Api\ProductionController::class, 'kanban']);
     Route::post('/production/stage-update', [\App\Http\Controllers\Api\ProductionController::class, 'updateStage']);
     Route::get('/production/assignments', [\App\Http\Controllers\Api\ProductionController::class, 'assignments']);
+    Route::post('/production/assign', [\App\Http\Controllers\Api\ProductionController::class, 'assign']);
     Route::post('/production/assignments/{id}/status', [\App\Http\Controllers\Api\ProductionController::class, 'updateAssignmentStatus']);
 
     // Materials / Inventory Routes
@@ -819,9 +846,10 @@ Route::middleware('auth:sanctum')->group(function () {
     // Multi-Store Branch Routes
     Route::get('/branches', [\App\Http\Controllers\Api\BranchController::class, 'index']);
     Route::post('/branches', [\App\Http\Controllers\Api\BranchController::class, 'store']);
-    Route::put('/branches/{id}', [\App\Http\Controllers\Api\BranchController::class, 'update']);
-    Route::post('/branches/{id}', [\App\Http\Controllers\Api\BranchController::class, 'update']);
+    Route::put('/branches/{id}', [\App\Http\Controllers\Api\BranchController::class, 'update'])->whereNumber('id');
+    // "switch" must be registered before the POST /branches/{id} update alias (and {id} is numeric-only).
     Route::post('/branches/switch', [\App\Http\Controllers\Api\BranchController::class, 'switchBranch']);
+    Route::post('/branches/{id}', [\App\Http\Controllers\Api\BranchController::class, 'update'])->whereNumber('id');
     Route::post('/branches/{id}/toggle-status', [\App\Http\Controllers\Api\BranchController::class, 'toggleStatus']);
     Route::delete('/branches/{id}', [\App\Http\Controllers\Api\BranchController::class, 'destroy']);
     Route::post('/branches/{id}/delete', [\App\Http\Controllers\Api\BranchController::class, 'destroy']);

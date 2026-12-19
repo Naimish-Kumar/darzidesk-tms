@@ -468,7 +468,8 @@ if (!function_exists('assignManuallySubscription')) {
             }
             $owner->save();
 
-            $users = User::where('parent_id', '=', parentId())->whereNotIn('type', ['super admin', 'owner'])->get();
+            // Staff of the shop that received the plan (not of whoever is logged in, e.g. the super admin).
+            $users = User::where('parent_id', '=', $owner->id)->whereNotIn('type', ['super admin', 'owner'])->get();
 
             if ($subscription->user_limit == 0) {
                 foreach ($users as $user) {
@@ -2340,5 +2341,24 @@ if (!function_exists('authPage')) {
 
             return true;
         }
+    }
+}
+
+if (!function_exists('safeUploadName')) {
+    /**
+     * Random, server-chosen file name for an upload, or null when the file's real
+     * content type is not in the allow-list. The extension comes from the file
+     * contents, never from the client, so a script can't be saved as .php.
+     */
+    function safeUploadName($file, array $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp', 'pdf'])
+    {
+        if (!$file || !$file->isValid()) {
+            return null;
+        }
+        $extension = strtolower((string) $file->guessExtension());
+        if ($extension === '' || !in_array($extension, $allowedExtensions, true)) {
+            return null;
+        }
+        return \Illuminate\Support\Str::random(40) . '.' . $extension;
     }
 }

@@ -38,12 +38,13 @@ class PosController extends Controller
 
         $customerId = $request->customer_id;
         if (empty($customerId)) {
+            // One walk-in record per shop, with an unusable random password (it must never be able to log in).
             $walkIn = User::firstOrCreate(
-                ['email' => 'walkin@darzidesk.local'],
+                ['email' => 'walkin+' . parentId() . '@darzidesk.local'],
                 [
                     'name' => 'Walk-in Client',
                     'parent_id' => parentId(),
-                    'password' => \Hash::make('password'),
+                    'password' => \Hash::make(\Illuminate\Support\Str::random(40)),
                     'type' => 'customer',
                     'phone_number' => '0000000000',
                 ]

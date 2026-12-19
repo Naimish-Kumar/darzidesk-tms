@@ -126,9 +126,12 @@ class OrderController extends Controller
             $order->febric_color = $request->febric_color;
             $order->gender = $request->gender;
             $order->cloth_type = $request->cloth_type;
-            $order->status = $request->status ?? 'pending';
+            $order->status = (!empty($request->status) && array_key_exists($request->status, Order::$status) && $request->status !== 'delivered')
+                ? $request->status
+                : 'pending';
             $order->notes = $request->notes;
             $order->responsible = !empty($request->responsible) ? $request->responsible : 0;
+            $order->measurement = $measurementDetail;
             $firstStage = \App\Models\ProductionStage::where('parent_id', parentId())->orderBy('order_index', 'asc')->first();
             if ($firstStage) {
                 $order->production_stage_id = $firstStage->id;
@@ -143,9 +146,11 @@ class OrderController extends Controller
                       ->orWhere('code', 'LIKE', '%' . $request->febric . '%');
                 })->first();
 
-                if ($material) {
-                    $usedQty = floatval($request->quantity ?? 1);
-                    $material->quantity = max(0, $material->quantity - $usedQty);
+                $available = $material ? max(0, (float) $material->quantity) : 0;
+                if ($material && $available > 0) {
+                    // Never deduct more than is in stock, and record only what was really taken.
+                    $usedQty = min(max(0, floatval($request->quantity ?? 1)), $available);
+                    $material->quantity = max(0, $available - $usedQty);
                     $material->save();
 
                     \App\Models\OrderMaterialUsage::create([
@@ -293,6 +298,7 @@ class OrderController extends Controller
                     'type.*' => 'required',
                     'measurement.*' => 'required',
                     'unit.*' => 'required',
+                    'status' => 'nullable|in:' . implode(',', array_keys(Order::$status)),
                 ]
             );
             if ($validator->fails()) {
@@ -313,8 +319,12 @@ class OrderController extends Controller
             }
 
             $id = decrypt($id);
-            $order = Order::find($id);
+            $order = Order::findOrFail($id);
             $oldStatus = $order->status;
+            $newStatus = !empty($request->status) ? $request->status : $oldStatus;
+            if ($newStatus === 'delivered' && $oldStatus !== 'delivered' && empty($order->invoice)) {
+                return redirect()->back()->with('error', __('This order cannot be manually marked as Delivered. Please create the invoice first.'));
+            }
             $order->order_id = $request->order_id;
             $order->customer_id = $request->customer_id;
             $order->order_date = $request->order_date;
@@ -324,7 +334,7 @@ class OrderController extends Controller
             $order->febric_color = $request->febric_color;
             $order->gender = $request->gender;
             $order->cloth_type = $request->cloth_type;
-            $order->status = $request->status;
+            $order->status = $newStatus;
             $order->notes = $request->notes;
             $order->responsible = !empty($request->responsible) ? $request->responsible : 0;
             $order->measurement = $measurementDetail;
@@ -341,14 +351,18 @@ class OrderController extends Controller
                 $order->sewing_pattern = $tenantFileName;
                 $order->save();
             }
-            if ($oldStatus != $request->status) {
+            if ($oldStatus != $newStatus) {
                 $module = 'order_status_update';
                 $notification = Notification::where('parent_id', parentId())->where('module', $module)->first();
-                $notification->measurement = $measurementDetail;
                 $setting = settings();
                 $errorMessage = '';
 
                 if (!empty($notification)) {
+                    $measurementDetails = '';
+                    foreach ($measurementDetail as $service) {
+                        $measurementDetails .= $service['type'] . ': ' . $service['measurement'] . ' (' . $service['unit'] . ')<br>';
+                    }
+                    $notification->measurement = $measurementDetails;
                     $notificationResponse = MessageReplace($notification, $order->id);
 
                     if ($notification->enabled_email == 1 && !empty($order->customers->email)) {
@@ -514,17 +528,25 @@ class OrderController extends Controller
 
     public function statusUpdate(Request $request)
     {
-        if(\Auth::user()->can('update order status'))
+        if (!\Auth::user()->can('update order status')) {
+            return response()->json(['error' => __('Permission denied.')], 403);
+        }
+        if (empty($request->status) || !array_key_exists($request->status, Order::$status)) {
+            return response()->json(['error' => __('Invalid order status.')], 422);
+        }
         $order = Order::find($request->orderId);
-        if (strtolower($order->status) === 'delivered') {
+        if (!$order) {
+            return response()->json(['error' => __('Order not found.')], 404);
+        }
+        if (strtolower((string) $order->status) === 'delivered') {
             return response()->json([
                 'error' => 'This order has already been marked as Delivered and cannot be updated.'
             ]);
         }
 
-        if (strtolower($request->status) === 'delivered') {
+        if (strtolower($request->status) === 'delivered' && empty($order->invoice)) {
             return response()->json([
-                'error' => 'This order cannot be manually marked as Delivered. Please create the invoice first.'
+                'error' => 'This order cannot be marked as Delivered until it is invoiced. Please create the invoice first.'
             ]);
         }
 
@@ -568,15 +590,8 @@ class OrderController extends Controller
 
     public function storeStep1(Request $request)
     {
-        $validated = $request->validate([
-            'customer_name' => 'required|string',
-            'customer_phone' => 'required|string',
-            'garment_type' => 'required|string',
-        ]);
-
-        session(['order_step1' => $validated]);
-
-        return redirect()->route('orders.create.step2');
+        // The legacy 3-step wizard collected no customer/cloth type/staff ids; use the real order form.
+        return redirect()->route('order.create')->with('error', __('Please create the order using the order form.'));
     }
 
     // Step 2: Fabric & Customizations
@@ -587,15 +602,7 @@ class OrderController extends Controller
 
     public function storeStep2(Request $request)
     {
-        $validated = $request->validate([
-            'fabric_name' => 'required|string',
-            'lapel_style' => 'nullable|string',
-            'lining_style' => 'nullable|string',
-        ]);
-
-        session(['order_step2' => $validated]);
-
-        return redirect()->route('orders.create.step3');
+        return redirect()->route('order.create')->with('error', __('Please create the order using the order form.'));
     }
 
     // Step 3: Detailed Measurements & Order Finalization
@@ -606,33 +613,10 @@ class OrderController extends Controller
 
     public function storeStep3(Request $request)
     {
-        $step1 = session('order_step1', []);
-        $step2 = session('order_step2', []);
-
-        $orderNumber = $this->orderNumber();
-
-        $order = Order::create([
-            'order_id' => $orderNumber,
-            'tracking_token' => \Illuminate\Support\Str::random(32),
-            'customer_id' => auth()->id() ?? 1,
-            'order_date' => now()->format('Y-m-d'),
-            'deadline_date' => now()->addDays(14)->format('Y-m-d'),
-            'quantity' => 1,
-            'febric' => $step2['fabric_name'] ?? 'Premium Wool',
-            'febric_color' => 'Navy Blue',
-            'gender' => 'male',
-            'responsible' => auth()->id() ?? 1,
-            'cloth_type' => 1,
-            'status' => 'pending',
-            'notes' => 'Custom 3-Step Wizard Order',
-            'measurement' => $request->except(['_token']),
-            'production_stage_id' => 1,
-            'parent_id' => parentId(),
-        ]);
-
+        // Previously this created an order for the logged-in user with a hardcoded cloth type,
+        // stage and fabric. Orders must be created through order.store with real values.
         session()->forget(['order_step1', 'order_step2']);
-
-        return redirect()->route('order.index')->with('success', 'Bespoke Order #' . $orderNumber . ' created successfully!');
+        return redirect()->route('order.create')->with('error', __('Please create the order using the order form.'));
     }
 
     public function jobCard($ids)

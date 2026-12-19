@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\ShopRecords;
 use App\Http\Controllers\Controller;
 use App\Models\ClothType;
 use App\Models\Expense;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
 {
+    use ShopRecords;
+
     public function index()
     {
         $user = Auth::user();
@@ -81,22 +84,21 @@ class DashboardController extends Controller
                 ->whereYear('created_at', Carbon::now()->year)
                 ->count();
 
-            $monthlyIncome = InvoicePayment::where('parent_id', parentId())
+            $monthlyIncome = InvoicePayment::whereHas('Invoice', function ($q) {
+                    $q->where('parent_id', parentId());
+                })
+                ->where(function ($q) {
+                    $q->whereNull('payment_status')->orWhereNotIn('payment_status', ['pending', 'Pending', 'reject', 'Reject', 'rejected', 'failed']);
+                })
                 ->whereMonth('payment_date', Carbon::now()->month)
                 ->whereYear('payment_date', Carbon::now()->year)
                 ->sum('amount');
-            if ($monthlyIncome == 0) {
-                $monthlyIncome = Order::where('parent_id', parentId())
-                    ->whereMonth('created_at', Carbon::now()->month)
-                    ->whereYear('created_at', Carbon::now()->year)
-                    ->sum('total_amount');
-            }
 
             $activeFittings = Order::where('parent_id', parentId())
-                ->whereIn('status', ['fitting', 'trial', 'pending', 'in_progress', 'in_stitching'])
+                ->whereIn('status', ['pending', 'in_progress', 'on_hold', 'ready_for_delivery'])
                 ->count();
             $scheduledToday = Order::where('parent_id', parentId())
-                ->whereDate('delivery_date', Carbon::today())
+                ->whereDate('deadline_date', Carbon::today())
                 ->count();
 
             $totalCustomers = User::where('parent_id', parentId())->where('type', 'customer')->count();
@@ -142,7 +144,7 @@ class DashboardController extends Controller
     private function getRecentOrders($user)
     {
         $currency_symbol = settings()['CURRENCY_SYMBOL'] ?? '₹';
-        $query = Order::with(['customer'])->orderBy('id', 'desc');
+        $query = Order::with(['customers', 'clothTypes'])->orderBy('id', 'desc');
 
         if ($user->type == 'customer') {
             $query->where('customer_id', $user->id);
@@ -153,30 +155,23 @@ class DashboardController extends Controller
         }
 
         return $query->limit(10)->get()->map(function ($order) use ($currency_symbol) {
-            $customerName = 'Guest Customer';
-            if ($order->customer) {
-                $customerName = $order->customer->name;
-            } elseif (!empty($order->customer_name)) {
-                $customerName = $order->customer_name;
-            }
-
-            $garmentName = 'Bespoke Garment';
-            if (!empty($order->product_name)) {
-                $garmentName = $order->product_name;
-            } elseif (!empty($order->item_name)) {
-                $garmentName = $order->item_name;
-            }
+            $customerName = $order->customers->name ?? 'Guest Customer';
+            $garmentName = $order->clothTypes->title ?? 'Bespoke Garment';
+            $amount = $this->orderAmount($order);
 
             return [
                 'id' => $order->id,
-                'order_id' => "#DD-" . str_pad($order->id, 3, '0', STR_PAD_LEFT),
+                'order_id' => "#DD-" . str_pad($order->order_id ?: $order->id, 3, '0', STR_PAD_LEFT),
                 'client_name' => $customerName,
                 'customer_name' => $customerName,
                 'garment' => $garmentName,
                 'date' => $order->created_at ? $order->created_at->format('M d, h:i A') : 'Today',
                 'status' => ucfirst(str_replace('_', ' ', $order->status ?? 'pending')),
-                'total_amount' => $currency_symbol . number_format($order->total_amount ?? 0, 0),
-                'amount' => $currency_symbol . number_format($order->total_amount ?? 0, 0),
+                'status_slug' => $order->status ?? 'pending',
+                'total_amount' => $currency_symbol . number_format($amount, 0),
+                'amount' => $currency_symbol . number_format($amount, 0),
+                'amount_value' => $amount,
+                'deadline_date' => $order->deadline_date,
             ];
         });
     }
@@ -205,7 +200,12 @@ class DashboardController extends Controller
 
         while ($currentDate <= $end) {
             $data['labels'][] = $currentDate->format('M');
-            $data['income'][] = InvoicePayment::where('parent_id', parentId())
+            $data['income'][] = InvoicePayment::whereHas('Invoice', function ($q) {
+                    $q->where('parent_id', parentId());
+                })
+                ->where(function ($q) {
+                    $q->whereNull('payment_status')->orWhereNotIn('payment_status', ['pending', 'Pending', 'reject', 'Reject', 'rejected', 'failed']);
+                })
                 ->whereMonth('payment_date', $currentDate->month)
                 ->whereYear('payment_date', $currentDate->year)
                 ->sum('amount');

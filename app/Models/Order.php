@@ -51,9 +51,21 @@ class Order extends Model
         return $this->hasOne('App\Models\User', 'id', 'customer_id');
     }
 
+    /** Singular alias used by the API, kanban and reports. */
+    public function customer()
+    {
+        return $this->customers();
+    }
+
     public function users()
     {
         return $this->hasOne('App\Models\User', 'id', 'responsible');
+    }
+
+    /** Singular alias used by the API, kanban and reports. */
+    public function clothType()
+    {
+        return $this->clothTypes();
     }
     public function clothTypes()
     {

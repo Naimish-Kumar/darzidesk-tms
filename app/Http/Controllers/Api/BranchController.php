@@ -20,43 +20,6 @@ class BranchController extends Controller
 
         $hasIsActive = Schema::hasColumn('branches', 'is_active');
 
-        if ($branches->isEmpty()) {
-            // Seed sample store branches automatically if none exists
-            $b1 = [
-                'name' => 'Manhattan Flagship',
-                'code' => 'BR-MANHATTAN',
-                'address' => '725 5th Ave, New York, NY 10022',
-                'phone' => '(212) 555-0198',
-                'parent_id' => parentId(),
-            ];
-            $b2 = [
-                'name' => 'Brooklyn Studio',
-                'code' => 'BR-BROOKLYN',
-                'address' => '45 Main St, Brooklyn, NY 11201',
-                'phone' => '(718) 555-0142',
-                'parent_id' => parentId(),
-            ];
-            $b3 = [
-                'name' => 'Jersey City Hub',
-                'code' => 'BR-JERSEY',
-                'address' => '101 Hudson St, Jersey City, NJ 07302',
-                'phone' => '(201) 555-0189',
-                'parent_id' => parentId(),
-            ];
-
-            if ($hasIsActive) {
-                $b1['is_active'] = true;
-                $b2['is_active'] = true;
-                $b3['is_active'] = false;
-            }
-
-            Branch::create($b1);
-            Branch::create($b2);
-            Branch::create($b3);
-
-            $branches = Branch::where('parent_id', parentId())->with('manager')->get();
-        }
-
         $activeBranchId = null;
         if (auth()->check()) {
             $user = auth()->user();
@@ -69,13 +32,23 @@ class BranchController extends Controller
             }
         }
 
-        if (!$activeBranchId) {
-            $activeBranchId = session('active_branch_id', $branches->first()->id ?? 1);
+        // Ignore a remembered branch that was deleted or belongs to another shop.
+        if (!$activeBranchId || !$branches->contains('id', $activeBranchId)) {
+            $activeBranchId = $branches->first()->id ?? null;
         }
+
+        // Orders and staff are not linked to a branch yet, so these figures are shop-wide.
+        $staffCount = User::where('parent_id', parentId())
+            ->whereNotIn('type', ['customer', 'owner', 'super admin'])
+            ->count();
+        $activeOrders = \App\Models\Order::where('parent_id', parentId())
+            ->whereNotIn('status', ['delivered', 'cancelled', 'completed'])
+            ->count();
+        $activeBranches = $hasIsActive ? $branches->where('is_active', true)->count() : $branches->count();
 
         return response()->json([
             'success' => true,
-            'branches' => $branches->map(function ($b) use ($activeBranchId, $hasIsActive) {
+            'branches' => $branches->map(function ($b) use ($activeBranchId, $hasIsActive, $staffCount, $activeOrders) {
                 return [
                     'id' => $b->id,
                     'name' => $b->name,
@@ -85,16 +58,20 @@ class BranchController extends Controller
                     'opening_time' => $b->opening_time ?? '09:00 AM',
                     'closing_time' => $b->closing_time ?? '07:00 PM',
                     'weekly_holiday' => $b->weekly_holiday ?? 'Sunday',
-                    'manager_name' => $b->manager->name ?? 'Alex Rivera',
+                    'manager_name' => $b->manager->name ?? '',
+                    'manager_id' => $b->manager_id,
                     'is_active' => $hasIsActive ? (bool) ($b->is_active ?? true) : true,
                     'is_current' => $b->id == $activeBranchId,
-                    'tailors' => ($b->id % 2 == 0 ? '08' : '12') . ' Specialists',
-                    'orders' => ($b->id == 1 ? '284' : ($b->id == 2 ? '142' : '95')) . ' Active',
+                    'tailors' => $staffCount . ' Specialists',
+                    'orders' => $activeOrders . ' Active',
+                    'staff_count' => $staffCount,
+                    'active_orders_count' => $activeOrders,
                 ];
-            }),
+            })->values(),
             'active_branch_id' => (int) $activeBranchId,
             'total_branches' => $branches->count(),
-            'active_capacity' => '94%',
+            'active_branches' => $activeBranches,
+            'active_capacity' => $branches->count() > 0 ? round($activeBranches * 100 / $branches->count()) . '%' : '0%',
         ]);
     }
 
@@ -167,8 +144,10 @@ class BranchController extends Controller
     {
         $request->validate(['branch_id' => 'required|integer']);
 
-        $branch = Branch::where('parent_id', parentId())->findOrFail($request->branch_id);
-        session(['active_branch_id' => $branch->id]);
+        $branch = Branch::where('parent_id', parentId())->find($request->branch_id);
+        if (!$branch) {
+            return response()->json(['success' => false, 'message' => 'Branch not found'], 404);
+        }
 
         if (auth()->check()) {
             $user = auth()->user();

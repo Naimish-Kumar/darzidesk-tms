@@ -14,6 +14,53 @@ use PragmaRX\Google2FAQRCode\Google2FA;
 
 class SettingController extends Controller
 {
+    /**
+     * Who may write each settings section. 'super admin:' means the platform admin only,
+     * otherwise the logged-in user needs the named permission. Customers and staff without
+     * the permission can no longer overwrite the shop's (or the platform's) settings.
+     */
+    private const WRITE_PERMISSIONS = [
+        'generalData' => 'manage general settings',
+        'smtpData' => 'manage email settings',
+        'smtpTest' => 'manage email settings',
+        'smtpTestMailSend' => 'manage email settings',
+        'paymentData' => 'manage payment settings',
+        'companyData' => 'manage company settings',
+        'siteSEOData' => 'super admin:manage seo settings',
+        'googleRecaptchaData' => 'super admin:manage google recaptcha settings',
+        'footerData' => 'manage footer',
+        'twilio' => 'super admin:',
+    ];
+
+    /** Only these keys may be saved through the theme customizer. */
+    private const THEME_KEYS = [
+        'accent_color', 'color_type', 'custom_color', 'custom_color_code', 'layout_font',
+        'layout_width', 'sidebar_caption', 'theme_layout', 'theme_mode',
+    ];
+
+    public function __construct()
+    {
+        $this->middleware(function ($request, $next) {
+            $method = optional($request->route())->getActionMethod();
+            $rule = self::WRITE_PERMISSIONS[$method] ?? null;
+            if ($rule === null) {
+                return $next($request);
+            }
+
+            $user = Auth::user();
+            $superAdminOnly = str_starts_with($rule, 'super admin:');
+            $permission = $superAdminOnly ? substr($rule, strlen('super admin:')) : $rule;
+
+            $allowed = $user
+                && (!$superAdminOnly || $user->type === 'super admin')
+                && ($permission === '' || $user->can($permission));
+
+            if (!$allowed) {
+                return redirect()->back()->with('error', __('Permission Denied.'));
+            }
+            return $next($request);
+        });
+    }
 
     //    ---------------------- Account --------------------------------------------------------
     public function index()
@@ -628,8 +675,10 @@ class SettingController extends Controller
     public function themeSettings(Request $request)
     {
 
-        $themeSettings = $request->all();
-        unset($themeSettings['_token']);
+        if (Auth::user()->type === 'customer') {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $themeSettings = $request->only(self::THEME_KEYS);
 
         foreach ($themeSettings as $key => $val) {
             if (!empty($val)) {

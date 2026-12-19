@@ -169,7 +169,7 @@ class SubscriptionController extends Controller
                         Stripe\Stripe::setApiKey($settings['STRIPE_SECRET']);
                         $data = Stripe\Charge::create(
                             [
-                                "amount" => 100 * $amount,
+                                "amount" => (int) round(((float) $amount) * 100),
                                 "currency" => $settings['CURRENCY'],
                                 "source" => $request->stripeToken,
                                 "description" => " Subscription - " . $subscription->name,

@@ -9,9 +9,20 @@ use Illuminate\Support\Facades\Hash;
 
 class StaffManagementController extends Controller
 {
+    public function __construct()
+    {
+        // Staff management is for the shop's own user managers only (never customers or other shops).
+        $this->middleware(function ($request, $next) {
+            if (!\Auth::check() || !\Auth::user()->can('manage user')) {
+                return redirect()->back()->with('error', __('Permission Denied.'));
+            }
+            return $next($request);
+        });
+    }
+
     public function index(Request $request)
     {
-        $query = User::whereIn('type', ['staff', 'tailor', 'worker']);
+        $query = User::where('parent_id', parentId())->whereIn('type', ['staff', 'tailor', 'worker']);
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -85,24 +96,37 @@ class StaffManagementController extends Controller
             return redirect()->route('staff.onboard.step1')->with('error', 'Please fill in staff basic details first.');
         }
 
-        User::create([
-            'name' => $draft['name'],
-            'email' => $draft['email'],
-            'phone_number' => $draft['phone_number'] ?? null,
-            'password' => Hash::make('Password@123'),
-            'type' => 'staff',
-            'is_active' => 1,
-            'email_verified_at' => now(),
-        ]);
+        if (!\Auth::user()->can('create user')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        // A unique temporary password instead of a shared default one.
+        $temporaryPassword = \Illuminate\Support\Str::random(12);
+
+        $staff = new User();
+        $staff->name = $draft['name'];
+        $staff->email = $draft['email'];
+        $staff->phone_number = $draft['phone_number'] ?? null;
+        $staff->password = Hash::make($temporaryPassword);
+        $staff->type = 'staff';
+        $staff->is_active = 1;
+        $staff->email_verified_at = now();
+        $staff->parent_id = parentId();
+        $staff->save();
 
         session()->forget('staff_onboard_draft');
 
-        return redirect()->route('staff.index')->with('success', 'Staff member onboarded successfully.');
+        return redirect()->route('staff.index')->with('success', __('Staff member onboarded successfully. Temporary password: :password (share it privately; they should change it after first login).', ['password' => $temporaryPassword]));
     }
 
     public function destroy($id)
     {
-        $user = User::findOrFail($id);
+        if (!\Auth::user()->can('delete user')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $user = User::where('parent_id', parentId())
+            ->whereIn('type', ['staff', 'tailor', 'worker'])
+            ->findOrFail($id);
         $user->delete();
 
         return redirect()->route('staff.index')->with('success', 'Staff member removed successfully.');

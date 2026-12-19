@@ -249,198 +249,180 @@
     <div class="main-wrapper">
         <!-- Top Header -->
         <header class="top-header">
-            <div class="search-bar">
-                <span class="material-symbols-outlined" style="font-size: 16px; color: var(--text-muted);">search</span>
-                <input type="text" placeholder="Search orders or customers...">
-            </div>
-
-            <div class="header-right">
-                <span class="material-symbols-outlined" style="font-size: 20px; color: var(--text-muted); cursor: pointer;">history</span>
-                <span class="material-symbols-outlined" style="font-size: 20px; color: var(--text-muted); cursor: pointer;">notifications</span>
-                <img src="{{ asset('assets/images/onboarding_tailor.jpg') }}" style="width:32px; height:32px; border-radius:50%; object-fit:cover;" alt="Avatar">
-            </div>
+            <div style="font-size:15px; font-weight:800;">{{ __('Counter Checkout') }}</div>
         </header>
 
         <!-- Content Area -->
         <main class="content-area">
-            <div class="checkout-grid">
-                <!-- Left: Order Review -->
+            @if (session('success'))
+                <div style="background:#E6FFFA; color:#006A67; padding:10px 14px; border-radius:8px; font-weight:700; font-size:13px; margin-bottom:16px;">{{ session('success') }}</div>
+            @endif
+            @if (session('error'))
+                <div style="background:#FEE2E2; color:#E53E3E; padding:10px 14px; border-radius:8px; font-weight:700; font-size:13px; margin-bottom:16px;">{{ session('error') }}</div>
+            @endif
+            @if ($errors->any())
+                <div style="background:#FEE2E2; color:#E53E3E; padding:10px 14px; border-radius:8px; font-weight:700; font-size:13px; margin-bottom:16px;">{{ $errors->first() }}</div>
+            @endif
+
+            @if (!$invoice)
                 <div class="order-review-card">
                     <div class="order-review-top">
-                        <div class="order-title-row">
-                            <div>
-                                <h3>Order Review</h3>
-                                <div class="order-meta">Order #TXN-88294 • Today, 2:45 PM</div>
+                        <h3>{{ __('Select an invoice to collect payment') }}</h3>
+                        @if ($openInvoices->isEmpty())
+                            <div style="padding:30px 0; text-align:center; color:var(--text-muted); font-size:13px;">
+                                {{ __('There are no unpaid invoices. Create an invoice for an order first.') }}
+                                <div style="margin-top:12px;"><a href="{{ route('invoice.index') }}" class="edit-link">{{ __('Go to invoices') }}</a></div>
                             </div>
-                            <div class="tag-pills">
-                                <span class="t-pill t-pill-draft">DRAFT</span>
-                                <span class="t-pill t-pill-txn">TRANSACTION</span>
+                        @else
+                            <div class="order-items-list" style="margin-top:14px;">
+                                @foreach ($openInvoices as $inv)
+                                    <a href="{{ route('checkout.index', ['invoice_id' => $inv->id]) }}" class="item-row-card" style="text-decoration:none; color:inherit;">
+                                        <div class="item-info">
+                                            <h5>{{ invoicePrefix() . $inv->invoice_id }}</h5>
+                                            <p>{{ $inv->customers->name ?? __('Walk-in Client') }} &bull; {{ !empty($inv->invoice_date) ? dateFormat($inv->invoice_date) : '' }}</p>
+                                        </div>
+                                        <div class="item-price-qty">
+                                            <div class="item-price">{{ priceFormat($inv->getInvoiceDueAmount()) }}</div>
+                                            <div class="item-qty">{{ __('Due') }}</div>
+                                        </div>
+                                    </a>
+                                @endforeach
                             </div>
-                        </div>
-
-                        <!-- Customer Card -->
-                        <div class="customer-mini-box">
-                            <div class="cust-left">
-                                <div class="cust-avatar">
-                                    <span class="material-symbols-outlined">person</span>
-                                </div>
+                        @endif
+                    </div>
+                </div>
+            @else
+                @php
+                    $subTotal = $invoice->getInvoiceSubTotalAmount();
+                    $taxTotal = $invoice->getInvoiceTotalTax();
+                    $grandTotal = $invoice->getInvoiceTotalAmount();
+                    $paidTotal = $invoice->getPaidAmount();
+                    $dueTotal = max(0, $invoice->getInvoiceDueAmount());
+                @endphp
+                <div class="checkout-grid">
+                    <!-- Left: Invoice Review -->
+                    <div class="order-review-card">
+                        <div class="order-review-top">
+                            <div class="order-title-row">
                                 <div>
-                                    <div class="cust-name">Alexander Hamilton</div>
-                                    <div class="cust-sub">+1 (555) 012-3456 • Premium Member</div>
+                                    <h3>{{ __('Invoice Review') }}</h3>
+                                    <div class="order-meta">{{ invoicePrefix() . $invoice->invoice_id }} &bull; {{ !empty($invoice->invoice_date) ? dateFormat($invoice->invoice_date) : '' }}</div>
+                                </div>
+                                <div class="tag-pills">
+                                    <span class="t-pill t-pill-txn">{{ strtoupper(\App\Models\Invoice::$status[$invoice->status] ?? $invoice->status) }}</span>
                                 </div>
                             </div>
-                            <a href="#" class="edit-link">Edit</a>
-                        </div>
 
-                        <!-- Items List -->
-                        <div class="items-header">Items (3)</div>
-                        <div class="order-items-list">
-                            <!-- Item 1 -->
-                            <div class="item-row-card">
-                                <div style="display:flex; gap:12px; align-items:center;">
-                                    <img src="{{ asset('assets/images/bespoke_tailor_atelier_hero.jpg') }}" class="item-img" alt="Suit">
-                                    <div class="item-info">
-                                        <h5>Bespoke Two-Piece Suit</h5>
-                                        <p>Italian Wool • Slim Fit • Peak Lapel</p>
-                                        <div class="measure-tags">
-                                            <span class="m-tag">Chest: 40"</span>
-                                            <span class="m-tag">Waist: 32"</span>
+                            <div class="customer-mini-box">
+                                <div class="cust-left">
+                                    <div class="cust-avatar">
+                                        <span class="material-symbols-outlined">person</span>
+                                    </div>
+                                    <div>
+                                        <div class="cust-name">{{ $invoice->customers->name ?? __('Walk-in Client') }}</div>
+                                        <div class="cust-sub">{{ $invoice->customers->phone_number ?? '' }}</div>
+                                    </div>
+                                </div>
+                                <a href="{{ route('checkout.index') }}" class="edit-link">{{ __('Change') }}</a>
+                            </div>
+
+                            <div class="items-header">{{ __('Items') }} ({{ $invoice->items->count() }})</div>
+                            <div class="order-items-list">
+                                @forelse ($invoice->items as $item)
+                                    <div class="item-row-card">
+                                        <div class="item-info">
+                                            <h5>{{ $item->clothTypes->title ?? __('Item') }}</h5>
+                                            <p>{{ $item->note }}</p>
+                                        </div>
+                                        <div class="item-price-qty">
+                                            <div class="item-price">{{ priceFormat($item->amount * $item->quantity) }}</div>
+                                            <div class="item-qty">{{ __('Qty') }}: {{ $item->quantity }}</div>
                                         </div>
                                     </div>
-                                </div>
-                                <div class="item-price-qty">
-                                    <div class="item-price">$1,250.00</div>
-                                    <div class="item-qty">Qty: 1</div>
-                                </div>
+                                @empty
+                                    <div style="color:var(--text-muted); font-size:13px;">{{ __('This invoice has no items yet.') }}</div>
+                                @endforelse
                             </div>
+                        </div>
 
-                            <!-- Item 2 -->
-                            <div class="item-row-card">
-                                <div style="display:flex; gap:12px; align-items:center;">
-                                    <img src="{{ asset('assets/images/hero_tailor_atelier.jpg') }}" class="item-img" alt="Shirt">
-                                    <div class="item-info">
-                                        <h5>Classic Oxford Shirt</h5>
-                                        <p>Sea Island Cotton • White • Monogrammed</p>
+                        <div class="totals-breakdown">
+                            <div class="t-line">
+                                <span style="color:var(--text-muted);">{{ __('Subtotal') }}</span>
+                                <span style="font-weight:700;">{{ priceFormat($subTotal) }}</span>
+                            </div>
+                            <div class="t-line">
+                                <span style="color:var(--text-muted);">{{ __('Tax') }}</span>
+                                <span style="font-weight:700;">{{ priceFormat($taxTotal) }}</span>
+                            </div>
+                            <div class="t-line">
+                                <span style="color:var(--text-muted);">{{ __('Already Paid') }}</span>
+                                <span style="font-weight:700;">{{ priceFormat($paidTotal) }}</span>
+                            </div>
+                            <div class="grand-total-line">
+                                <span style="font-size:13px; font-weight:800; color:var(--text-dark);">{{ __('Amount Due') }}</span>
+                                <span class="grand-val">{{ priceFormat($dueTotal) }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Payment -->
+                    <div>
+                        @if ($dueTotal <= 0)
+                            <div class="numpad-box" style="text-align:center; font-weight:700;">{{ __('This invoice is fully paid.') }}</div>
+                        @else
+                            <form action="{{ route('checkout.process') }}" method="POST">
+                                @csrf
+                                <input type="hidden" name="invoice_id" value="{{ $invoice->id }}">
+
+                                <div style="font-size:13px; font-weight:800; margin-bottom:10px;">{{ __('Payment Method') }}</div>
+                                <select name="payment_method" class="notes-textarea" style="width:100%; height:42px; margin-bottom:16px; padding:8px;" required>
+                                    @foreach ($paymentMethods as $key => $label)
+                                        <option value="{{ $key }}" @selected(old('payment_method', 'cash') == $key)>{{ __($label) }}</option>
+                                    @endforeach
+                                </select>
+
+                                <div class="numpad-box">
+                                    <div class="amt-received-row">
+                                        <span class="amt-received-label">{{ __('Amount Received') }}</span>
                                     </div>
+                                    <input type="number" name="amount_received" id="amount_received" step="0.01" min="0.01" required
+                                        value="{{ old('amount_received', number_format($dueTotal, 2, '.', '')) }}"
+                                        style="width:100%; height:46px; font-size:20px; font-weight:800; padding:6px 10px; border:1px solid #E2E8F0; border-radius:8px;">
                                 </div>
-                                <div class="item-price-qty">
-                                    <div class="item-price">$180.00</div>
-                                    <div class="item-qty">Qty: 2</div>
+
+                                <div class="change-return-box">
+                                    <span class="change-lbl">{{ __('Change to Return') }}</span>
+                                    <span class="change-val" id="change_val">0.00</span>
                                 </div>
-                            </div>
-                        </div>
 
-                        <!-- Coupon Box -->
-                        <div class="coupon-box">
-                            <div style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700;">
-                                <span>🏷️</span> Apply Coupon
-                            </div>
-                            <div class="toggle-switch"><div class="toggle-knob"></div></div>
-                        </div>
-                    </div>
+                                <textarea name="notes" class="notes-textarea" placeholder="{{ __('Notes (optional)') }}" style="width:100%; margin-bottom:12px;">{{ old('notes') }}</textarea>
 
-                    <!-- Totals -->
-                    <div class="totals-breakdown">
-                        <div class="t-line">
-                            <span style="color:var(--text-muted);">Subtotal</span>
-                            <span style="font-weight:700;">$1,610.00</span>
-                        </div>
-                        <div class="t-line">
-                            <span style="color:var(--text-muted);">Service Tax (8%)</span>
-                            <span style="font-weight:700;">$128.80</span>
-                        </div>
-                        <div class="t-line">
-                            <span style="color:var(--text-muted);">Shipping</span>
-                            <span style="color:#10B981; font-weight:700;">FREE</span>
-                        </div>
+                                <button type="submit" class="btn-complete-txn">
+                                    <span class="material-symbols-outlined">check_circle</span>
+                                    {{ __('Record Payment') }}
+                                </button>
+                            </form>
+                            <script>
+                                (function () {
+                                    var due = {{ json_encode(round($dueTotal, 2)) }};
+                                    var input = document.getElementById('amount_received');
+                                    var out = document.getElementById('change_val');
+                                    function update() {
+                                        var v = parseFloat(input.value || '0');
+                                        out.textContent = Math.max(0, v - due).toFixed(2);
+                                    }
+                                    input.addEventListener('input', update);
+                                    update();
+                                })();
+                            </script>
+                        @endif
 
-                        <div class="grand-total-line">
-                            <span style="font-size:13px; font-weight:800; color:var(--text-dark);">Total</span>
-                            <span class="grand-val">$1,738.80</span>
+                        <div class="print-email-links">
+                            <a href="{{ route('invoice.show', \Illuminate\Support\Facades\Crypt::encrypt($invoice->id)) }}">{{ __('Open Invoice') }}</a>
                         </div>
                     </div>
                 </div>
-
-                <!-- Right: Payment Methods & Keypad -->
-                <div>
-                    <div style="font-size:13px; font-weight:800; margin-bottom:14px;">Payment Method</div>
-
-                    <div class="payment-methods-grid">
-                        <div class="pm-card selected">
-                            <span class="material-symbols-outlined pm-icon">payments</span>
-                            <div class="pm-label">Cash</div>
-                        </div>
-                        <div class="pm-card">
-                            <span class="material-symbols-outlined pm-icon">credit_card</span>
-                            <div class="pm-label">Credit/Debit Card</div>
-                        </div>
-                        <div class="pm-card">
-                            <span class="material-symbols-outlined pm-icon">qr_code_2</span>
-                            <div class="pm-label">UPI/Digital Wallet</div>
-                        </div>
-                        <div class="pm-card">
-                            <span class="material-symbols-outlined pm-icon">call_split</span>
-                            <div class="pm-label">Split Payment</div>
-                        </div>
-                    </div>
-
-                    <!-- Numpad Box -->
-                    <div class="numpad-box">
-                        <div class="amt-received-row">
-                            <span class="amt-received-label">Amount Received</span>
-                            <span class="amt-received-val">$ 1,740.00</span>
-                        </div>
-
-                        <div class="preset-btns-row">
-                            <button class="btn-preset">Exact</button>
-                            <button class="btn-preset">$1750</button>
-                            <button class="btn-preset">$1800</button>
-                            <button class="btn-preset">$2000</button>
-                        </div>
-
-                        <div class="keypad-grid">
-                            <button class="key-btn">1</button>
-                            <button class="key-btn">2</button>
-                            <button class="key-btn">3</button>
-                            <button class="key-btn">4</button>
-                            <button class="key-btn">5</button>
-                            <button class="key-btn">6</button>
-                            <button class="key-btn">7</button>
-                            <button class="key-btn">8</button>
-                            <button class="key-btn">9</button>
-                            <button class="key-btn">.</button>
-                            <button class="key-btn">0</button>
-                            <button class="key-btn key-btn-backspace">
-                                <span class="material-symbols-outlined" style="font-size:18px;">backspace</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Change to Return -->
-                    <div class="change-return-box">
-                        <span class="change-lbl">Change to Return</span>
-                        <span class="change-val">$ 1.20</span>
-                    </div>
-
-                    <form action="{{ route('checkout.process') }}" method="POST">
-                        @csrf
-                        <input type="hidden" name="order_id" value="{{ $order->id ?? 88294 }}">
-                        <input type="hidden" name="payment_method" value="Cash">
-                        <input type="hidden" name="amount_received" value="1740.00">
-                        <input type="hidden" name="total_amount" value="{{ $order->total ?? 1738.80 }}">
-
-                        <button type="submit" class="btn-complete-txn">
-                            <span class="material-symbols-outlined">check_circle</span>
-                            Complete Transaction
-                        </button>
-                    </form>
-
-                    <div class="print-email-links">
-                        <a href="#">🖨️ Print Receipt</a>
-                        <a href="#">✉️ Email Invoice</a>
-                    </div>
-                </div>
-            </div>
+            @endif
         </main>
     </div>
 

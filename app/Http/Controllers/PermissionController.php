@@ -8,6 +8,18 @@ use Spatie\Permission\Models\Role;
 
 class PermissionController extends Controller
 {
+    /**
+     * Permissions are global to the whole platform, so only the super admin may manage them.
+     */
+    public function __construct()
+    {
+        $this->middleware(function ($request, $next) {
+            if (!\Auth::check() || \Auth::user()->type !== 'super admin') {
+                return redirect()->back()->with('error', __('Permission Denied.'));
+            }
+            return $next($request);
+        });
+    }
 
     public function index()
     {
@@ -17,7 +29,6 @@ class PermissionController extends Controller
 
     public function create()
     {
-        $userRoles = Role::where('parent_id', parentId())->orderBy('id', 'desc')->pluck('name','id');
         $userRoles = Role::orderBy('id', 'desc')->pluck('name','id');
         return view('user_permission.create', compact('userRoles'));
     }
@@ -41,8 +52,9 @@ class PermissionController extends Controller
             if (!empty($request->user_roles)) {
                 foreach ($request->user_roles as $userRole) {
                     $role = Role::find($userRole);
-                    $permissionArr = Permission::where('name', $permission)->first();
-                    $role->givePermissionTo($permissionArr);
+                    if ($role) {
+                        $role->givePermissionTo($userPermission);
+                    }
                 }
             }
         }
@@ -52,7 +64,7 @@ class PermissionController extends Controller
 
     public function destroy($id)
     {
-        $permission = Permission::find($id);
+        $permission = Permission::findOrFail($id);
         $permission->delete();
         return redirect()->back()->with('success', 'Permission successfully deleted.');
     }

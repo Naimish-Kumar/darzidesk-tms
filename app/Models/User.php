@@ -49,6 +49,9 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'twofa_secret',
+        'email_verification_token',
+        'fcm_token',
     ];
 
 

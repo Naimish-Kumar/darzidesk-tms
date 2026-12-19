@@ -92,9 +92,11 @@ class CustomerController extends Controller
                 $customer->posture_notes = $request->posture_notes;
 
                 if ($request->hasFile('fitting_photo')) {
-                    $fileName = time() . '_' . $request->file('fitting_photo')->getClientOriginalName();
-                    $request->file('fitting_photo')->storeAs('upload/fitting_photos/', $fileName);
-                    $customer->fitting_photo = $fileName;
+                    $fileName = safeUploadName($request->file('fitting_photo'), ['jpg', 'jpeg', 'png', 'webp']);
+                    if ($fileName) {
+                        $request->file('fitting_photo')->storeAs('upload/fitting_photos/', $fileName);
+                        $customer->fitting_photo = $fileName;
+                    }
                 }
 
                 $customer->parent_id = parentId();
@@ -229,6 +231,14 @@ class CustomerController extends Controller
     }
 
 
+    /**
+     * A customer of the current shop; never another shop's user or a staff/owner account.
+     */
+    private function shopCustomer($id)
+    {
+        return User::where('parent_id', parentId())->where('type', 'customer')->findOrFail($id);
+    }
+
     public function edit($id)
     {
         try {
@@ -236,7 +246,10 @@ class CustomerController extends Controller
         } catch (\Exception $e) {
             // ID was already unencrypted
         }
-        $user = User::find($id);
+        if (!\Auth::user()->can('edit customer')) {
+            return redirect()->back()->with('error', __('Permission denied.'));
+        }
+        $user = $this->shopCustomer($id);
         return view('customer.edit', compact('user'));
     }
 
@@ -253,7 +266,7 @@ class CustomerController extends Controller
                 $request->all(),
                 [
                     'name' => 'required',
-                    'email' => 'required',
+                    'email' => 'required|email|unique:users,email,' . (int) $id,
                     'phone_number' => 'required',
                     'city' => 'required',
                     'address' => 'required',
@@ -264,7 +277,7 @@ class CustomerController extends Controller
                 return redirect()->back()->with('error', $messages->first());
             }
 
-            $user = User::find($id);
+            $user = $this->shopCustomer($id);
             $user->name = $request->name;
             $user->email = $request->email;
             $user->phone_number = $request->phone_number;
@@ -292,7 +305,7 @@ class CustomerController extends Controller
     {
         if (\Auth::user()->can('delete customer')) {
             $id = decrypt($id);
-            $user = User::find($id);
+            $user = $this->shopCustomer($id);
             $user->delete();
             Customer::where('user_id', $id)->delete();
             return redirect()->back()->with('success', 'Customer successfully deleted.');

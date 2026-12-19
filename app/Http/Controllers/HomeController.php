@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Appointment;
 use App\Models\ClothType;
 use App\Models\Contact;
 use App\Models\Custom;
+use App\Models\Customer;
 use App\Models\Expense;
 use App\Models\FAQ;
 use App\Models\HomePage;
@@ -248,13 +250,6 @@ class HomeController extends Controller
 
     public function tailorDetail($id)
     {
-        // Check if database has seeded owners, if not seed automatically
-        if (User::where('type', 'owner')->count() == 0) {
-            try {
-                \Artisan::call('db:seed', ['--class' => 'MarketplaceSeeder']);
-            } catch (\Throwable $e) {}
-        }
-
         $dbTailor = User::where('type', 'owner')->where('id', $id)->first();
         if (!$dbTailor) {
             $dbTailor = User::where('type', 'owner')->first();
@@ -443,9 +438,55 @@ class HomeController extends Controller
             return redirect()->back()->withErrors($validator)->withInput()->with('error', $validator->errors()->first());
         }
 
-        $bookingRef = 'APT-' . strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 8));
+        $shop = User::where('type', 'owner')->where('id', $id)->first();
+        if (!$shop) {
+            return redirect()->back()->withInput()->with('error', __('This studio could not be found.'));
+        }
 
-        return redirect()->back()->with('success', __("Fitting consultation booked successfully! Your Booking Reference ID is :ref. The studio master tailor will contact you via WhatsApp / Phone to confirm your appointment time.", ['ref' => $bookingRef]));
+        $bookingRef = 'APT-' . strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 8));
+        $serviceType = strtolower($request->service_type);
+        $type = str_contains($serviceType, 'trial') ? 'trial'
+            : (str_contains($serviceType, 'pickup') ? 'home_pickup' : 'consultation');
+        $details = "Booking ref: {$bookingRef}\nService: {$request->service_type}\nName: {$request->customer_name}\nEmail: {$request->email}\nPhone: {$request->phone}\nRequested date: {$request->appointment_date}";
+
+        // appointments.customer_id holds users.id. A visitor who is already a customer of this shop
+        // (matched by email or phone) gets a real appointment; anyone else becomes an enquiry.
+        $customerUser = User::where('type', 'customer')
+            ->where('parent_id', $shop->id)
+            ->where(function ($q) use ($request) {
+                $q->where('email', $request->email)->orWhere('phone_number', $request->phone);
+            })
+            ->first();
+
+        try {
+            if ($customerUser) {
+                Appointment::create([
+                    'customer_id' => $customerUser->id,
+                    'tailor_id' => $shop->id,
+                    'service_type' => $request->service_type,
+                    'appointment_date' => date('Y-m-d', strtotime($request->appointment_date)),
+                    'type' => $type,
+                    'status' => 'pending',
+                    'notes' => $details,
+                    'parent_id' => $shop->id,
+                ]);
+            } else {
+                // New visitor: keep the request as an enquiry in the shop's contact inbox.
+                Contact::create([
+                    'name' => $request->customer_name,
+                    'email' => $request->email,
+                    'contact_number' => $request->phone,
+                    'subject' => 'Appointment request ' . $bookingRef,
+                    'message' => $details,
+                    'parent_id' => $shop->id,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            \Log::error('Appointment booking failed: ' . $e->getMessage());
+            return redirect()->back()->withInput()->with('error', __('We could not save your booking. Please try again or contact the studio directly.'));
+        }
+
+        return redirect()->back()->with('success', __("Your appointment request has been sent to the studio. Booking Reference ID: :ref. The studio will contact you via WhatsApp / Phone to confirm the time.", ['ref' => $bookingRef]));
     }
 
     public function customerOrdersByMonth()

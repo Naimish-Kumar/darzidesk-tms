@@ -35,6 +35,13 @@ return [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI', env('APP_URL') . '/auth/google/callback'),
+        // Comma-separated OAuth client IDs (web, Android, iOS) accepted as the "aud" of mobile ID tokens.
+        'client_ids' => env('GOOGLE_ALLOWED_CLIENT_IDS', ''),
+    ],
+
+    'apple' => [
+        // Comma-separated Apple Services IDs / bundle IDs accepted as the "aud" of Sign in with Apple tokens.
+        'client_ids' => env('APPLE_ALLOWED_CLIENT_IDS', ''),
     ],
 
 ];

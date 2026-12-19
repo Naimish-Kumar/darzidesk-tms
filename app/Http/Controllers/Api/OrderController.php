@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\ShopRecords;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use Illuminate\Http\Request;
@@ -9,10 +10,31 @@ use Illuminate\Support\Facades\Auth;
 
 class OrderController extends Controller
 {
+    use ShopRecords;
+
+    /** Normalised fields the app reads on both list and detail screens. */
+    private function extraOrderFields(Order $o): array
+    {
+        $deadline = $o->deadline_date ? \Carbon\Carbon::parse($o->deadline_date)->format('Y-m-d') : null;
+
+        return [
+            'deadline_date' => $deadline,
+            'delivery_date' => $deadline,
+            'total_amount' => $this->orderAmount($o),
+            'customer_name' => $o->customers->name ?? 'Unknown',
+            'customer_phone' => $o->customers->phone_number ?? '',
+            'cloth_type_name' => $o->clothTypes->title ?? 'Unknown',
+            'status' => $o->status,
+            'status_label' => Order::$status[$o->status] ?? ucfirst(str_replace('_', ' ', (string) $o->status)),
+            'production_stage_id' => $o->production_stage_id,
+            'tracking_token' => $o->tracking_token,
+        ];
+    }
+
     public function index()
     {
         $user = Auth::user();
-        $query = Order::orderBy('id', 'desc');
+        $query = Order::with(['customers', 'clothTypes'])->orderBy('id', 'desc');
         $currency_symbol = settings()['CURRENCY_SYMBOL'] ?? '₹';
 
         if ($user->type == 'customer') {
@@ -36,8 +58,8 @@ class OrderController extends Controller
                 'deadline' => $o->deadline_date,
                 'status' => $o->status,
                 'status_label' => Order::$status[$o->status] ?? ucfirst($o->status),
-                'amount' => $currency_symbol . number_format($o->total_amount, 2),
-            ];
+                'amount' => $currency_symbol . number_format($this->orderAmount($o), 2),
+            ] + $this->extraOrderFields($o);
         });
 
         return response()->json([
@@ -77,8 +99,8 @@ class OrderController extends Controller
                 'responsible_id' => $order->responsible,
                 'measurements' => $order->measurement,
                 'notes' => $order->notes,
-                'total' => $currency_symbol . number_format($order->total_amount, 2),
-            ]
+                'total' => $currency_symbol . number_format($this->orderAmount($order), 2),
+            ] + $this->extraOrderFields($order)
         ]);
     }
 
@@ -89,6 +111,8 @@ class OrderController extends Controller
         if (!$order) {
             return response()->json(['success' => false, 'message' => 'Order not found'], 404);
         }
+
+        $request->validate(['status' => 'required|in:' . implode(',', array_keys(Order::$status))]);
 
         $order->status = $request->status;
         $order->save();
@@ -179,7 +203,8 @@ class OrderController extends Controller
 
         $order = new Order();
         $order->parent_id = parentId();
-        $order->order_id = $request->order_id;
+        // orders.order_id is an integer column (MySQL strict mode rejects strings like "ORD-12").
+        $order->order_id = is_numeric($request->order_id) ? (int) $request->order_id : $this->nextOrderNumber(parentId());
         $order->customer_id = $request->customer_id;
         $order->order_date = $request->order_date;
         $order->deadline_date = $request->deadline_date;
@@ -191,7 +216,12 @@ class OrderController extends Controller
         $order->status = $request->status ?? 'pending';
         $order->notes = $request->notes;
         $order->responsible = $request->responsible ?? 0;
-        $order->measurement = $request->measurements; // Laravel cast to JSON automatically if configured, else we should json_encode. Order model has 'measurement' => 'array' or 'json'? Wait, let's json_encode just to be safe if not casted, or let Laravel handle it. Actually the web controller does `$order->measurement = $measurementDetail;` so it's casted.
+        $order->measurement = $request->measurements; // cast to JSON by the Order model
+        // Start on the shop's first kanban stage so the order shows up on the production board.
+        $order->production_stage_id = $this->firstProductionStageId(parentId());
+        if (empty($order->tracking_token)) {
+            $order->tracking_token = \Illuminate\Support\Str::uuid()->toString();
+        }
 
         $order->save();
 
@@ -220,7 +250,9 @@ class OrderController extends Controller
             'measurements' => 'required|array',
         ]);
 
-        $order->order_id = $request->order_id;
+        if (is_numeric($request->order_id)) {
+            $order->order_id = (int) $request->order_id;
+        }
         $order->customer_id = $request->customer_id;
         $order->order_date = $request->order_date;
         $order->deadline_date = $request->deadline_date;

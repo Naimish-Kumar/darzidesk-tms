@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\ShopRecords;
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\InvoicePayment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class InvoiceController extends Controller
 {
+    use ShopRecords;
+
     public function index()
     {
         $user = Auth::user();
@@ -70,16 +74,21 @@ class InvoiceController extends Controller
                 'items' => $invoice->items->map(function($item) use ($currency_symbol) {
                     return [
                         'id' => $item->id,
-                        'description' => $item->clothType->title ?? 'Tailoring Service',
+                        'description' => $item->clothTypes->title ?? ($item->note ?: 'Tailoring Service'),
                         'quantity' => $item->quantity,
                         'rate' => $currency_symbol . number_format($item->amount, 2),
                         'total' => $currency_symbol . number_format($item->amount * $item->quantity, 2),
                     ];
                 }),
                 'summary' => [
-                    'sub_total' => $currency_symbol . number_format($invoice->getSubTotal(), 2),
-                    'tax' => $currency_symbol . number_format($invoice->getTotalTax(), 2),
+                    'sub_total' => $currency_symbol . number_format($invoice->getInvoiceSubTotalAmount(), 2),
+                    'tax' => $currency_symbol . number_format($invoice->getInvoiceTotalTax(), 2),
                     'total' => $currency_symbol . number_format($invoice->getTotal(), 2),
+                    'paid' => $currency_symbol . number_format($invoice->getPaidAmount(), 2),
+                    'due' => $currency_symbol . number_format($invoice->getDue(), 2),
+                    'total_value' => round((float) $invoice->getTotal(), 2),
+                    'paid_value' => round((float) $invoice->getPaidAmount(), 2),
+                    'due_value' => round((float) $invoice->getDue(), 2),
                 ],
                 'payments' => $invoice->payments->map(function($payment) use ($currency_symbol) {
                     return [
@@ -111,13 +120,44 @@ class InvoiceController extends Controller
             'due_date' => 'required',
         ]);
 
-        $orders = \App\Models\Order::where('customer_id', $request->customer_id)->whereNotIn('status', ['delivered', 'on_hold', 'cancelled'])->get();
+        $customer = \App\Models\User::where('id', $request->customer_id)
+            ->where('parent_id', parentId())
+            ->where('type', 'customer')
+            ->first();
+        if (!$customer) {
+            return response()->json(['success' => false, 'message' => 'Customer not found.'], 404);
+        }
 
-        if (!empty($orders) && count($orders) > 0) {
+        // Link only the orders that are being billed: the ids the app sends, or else the
+        // customer's open orders that are not on an invoice yet. Their status is left alone.
+        $ordersQuery = \App\Models\Order::where('customer_id', $customer->id)
+            ->whereNotIn('status', ['cancelled'])
+            ->where(function ($q) {
+                $q->whereNull('invoice')->orWhere('invoice', 0);
+            });
+        if ($request->filled('order_ids')) {
+            $ordersQuery->whereIn('id', (array) $request->order_ids);
+        } else {
+            $ordersQuery->whereNotIn('status', ['delivered', 'on_hold']);
+        }
+        $orders = $ordersQuery->get();
+
+        if ($orders->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Customer order not found.'
+            ], 404);
+        }
+
+        $invoiceNumber = is_numeric($request->invoice_id)
+            ? (int) $request->invoice_id
+            : $this->nextInvoiceNumber(parentId());
+
+        $invoice = DB::transaction(function () use ($request, $orders, $customer, $invoiceNumber) {
             $invoice = new Invoice();
             $invoice->parent_id = parentId();
-            $invoice->invoice_id = $request->invoice_id;
-            $invoice->customer_id = $request->customer_id;
+            $invoice->invoice_id = $invoiceNumber;
+            $invoice->customer_id = $customer->id;
             $invoice->invoice_date = $request->invoice_date;
             $invoice->due_date = $request->due_date;
             $invoice->status = 'unpaid';
@@ -125,34 +165,29 @@ class InvoiceController extends Controller
 
             foreach ($orders as $order) {
                 $clothType = \App\Models\ClothType::find($order->cloth_type);
-                if (!empty($clothType)) {
-                    $invoiceItem = new \App\Models\InvoiceItem();
-                    $invoiceItem->invoice_id = $invoice->id;
-                    $invoiceItem->cloth_type_id = $order->cloth_type;
-                    $invoiceItem->quantity = $order->quantity;
-                    $invoiceItem->amount = !empty($clothType) ? $clothType->amount : 0;
-                    $invoiceItem->tax = !empty($clothType) ? $clothType->taxes : null;
-                    $invoiceItem->note = !empty($order) ? $order->note : null;
-                    $invoiceItem->parent_id = parentId();
-                    $invoiceItem->save();
+                $invoiceItem = new \App\Models\InvoiceItem();
+                $invoiceItem->invoice_id = $invoice->id;
+                $invoiceItem->cloth_type_id = $order->cloth_type ?: 0;
+                $invoiceItem->quantity = max(1, (int) $order->quantity);
+                $invoiceItem->amount = $clothType ? $clothType->amount : 0;
+                $invoiceItem->tax = $clothType ? $clothType->taxes : null;
+                $invoiceItem->note = $order->notes;
+                $invoiceItem->parent_id = parentId();
+                $invoiceItem->save();
 
-                    $order->status = 'delivered';
-                    $order->invoice = $invoice->id;
-                    $order->save();
-                }
+                $order->invoice = $invoice->id;
+                $order->save();
             }
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Invoice created successfully',
-                'data' => $invoice
-            ]);
-        } else {
-            return response()->json([
-                'success' => false,
-                'message' => 'Customer order not found.'
-            ], 404);
-        }
+            return $invoice;
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Invoice created successfully',
+            'data' => $invoice,
+            'linked_order_ids' => $orders->pluck('id')->values(),
+        ]);
     }
 
     public function update(Request $request, $id)
@@ -203,8 +238,14 @@ class InvoiceController extends Controller
             'amount' => 'required',
         ]);
 
+        // Invoice carries the shop scope: another shop's invoice id is simply not found.
+        $invoice = Invoice::find($id);
+        if (!$invoice) {
+            return response()->json(['success' => false, 'message' => 'Invoice not found'], 404);
+        }
+
         $invoiceItem = new \App\Models\InvoiceItem();
-        $invoiceItem->invoice_id = $id;
+        $invoiceItem->invoice_id = $invoice->id;
         $invoiceItem->cloth_type_id = $request->cloth_type_id;
         $invoiceItem->quantity = $request->quantity;
         $invoiceItem->amount = $request->amount;
@@ -216,7 +257,7 @@ class InvoiceController extends Controller
         $invoice = Invoice::find($id);
         if ($invoice->getInvoiceDueAmount() <= 0) {
             $status = 'paid';
-        } elseif ($invoice->getInvoiceDueAmount() == $invoice->getInvoiceSubTotalAmount()) {
+        } elseif ($invoice->getPaidAmount() <= 0) {
             $status = 'unpaid';
         } else {
             $status = 'partial_paid';
@@ -228,6 +269,9 @@ class InvoiceController extends Controller
 
     public function invoiceItemDestroy($invoiceId, $id)
     {
+        if (!Invoice::find($invoiceId)) {
+            return response()->json(['success' => false, 'message' => 'Invoice not found'], 404);
+        }
         $item = \App\Models\InvoiceItem::where('id', $id)->where('invoice_id', $invoiceId)->first();
         if (!$item) {
             return response()->json(['success' => false, 'message' => 'Invoice item not found'], 404);
@@ -238,7 +282,7 @@ class InvoiceController extends Controller
         $invoice = Invoice::find($invoiceId);
         if ($invoice->getInvoiceDueAmount() <= 0) {
             $status = 'paid';
-        } elseif ($invoice->getInvoiceDueAmount() == $invoice->getInvoiceSubTotalAmount()) {
+        } elseif ($invoice->getPaidAmount() <= 0) {
             $status = 'unpaid';
         } else {
             $status = 'partial_paid';
@@ -263,7 +307,8 @@ class InvoiceController extends Controller
         ]);
 
         $payment = new \App\Models\InvoicePayment();
-        $payment->invoice_id = $id;
+        $payment->invoice_id = $invoice->id;
+        $payment->parent_id = parentId();
         $payment->transaction_id = md5(time());
         $payment->payment_type = $request->payment_type;
         $payment->amount = $request->amount;
@@ -272,18 +317,24 @@ class InvoiceController extends Controller
         $payment->payment_status = 'Success';
         $payment->save();
 
-        if ($invoice->getInvoiceDueAmount() <= 0) {
-            $status = 'paid';
-        } else {
-            $status = 'partial_paid';
-        }
+        // Reload items and payments: the relations loaded for the validation above are stale now.
+        $invoice->load(['items', 'payments']);
+        $status = $invoice->getInvoiceDueAmount() <= 0 ? 'paid' : 'partial_paid';
         Invoice::statusChange($invoice->id, $status);
 
-        return response()->json(['success' => true, 'message' => 'Invoice payment added successfully']);
+        return response()->json([
+            'success' => true,
+            'message' => 'Invoice payment added successfully',
+            'status' => $status,
+            'due_amount' => round((float) $invoice->getInvoiceDueAmount(), 2),
+        ]);
     }
 
     public function invoicePaymentDestroy($invoiceId, $id)
     {
+        if (!Invoice::find($invoiceId)) {
+            return response()->json(['success' => false, 'message' => 'Invoice not found'], 404);
+        }
         $payment = \App\Models\InvoicePayment::where('id', $id)->where('invoice_id', $invoiceId)->first();
         if (!$payment) {
             return response()->json(['success' => false, 'message' => 'Invoice payment not found'], 404);
@@ -294,7 +345,7 @@ class InvoiceController extends Controller
         $invoice = Invoice::find($invoiceId);
         if ($invoice->getInvoiceDueAmount() <= 0) {
             $status = 'paid';
-        } elseif ($invoice->getInvoiceDueAmount() == $invoice->getInvoiceSubTotalAmount()) {
+        } elseif ($invoice->getPaidAmount() <= 0) {
             $status = 'unpaid';
         } else {
             $status = 'partial_paid';

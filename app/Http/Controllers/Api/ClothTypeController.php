@@ -47,6 +47,30 @@ class ClothTypeController extends Controller
         ]);
     }
 
+    public function show($id)
+    {
+        $clothType = ClothType::where('id', $id)
+            ->where('parent_id', parentId())
+            ->with('clothMeasureType')
+            ->first();
+        if (!$clothType) {
+            return response()->json(['success' => false, 'message' => 'Cloth type not found'], 404);
+        }
+
+        $taxIds = !empty($clothType->taxes) ? array_values(array_filter(explode(',', $clothType->taxes))) : [];
+        $taxes = $taxIds ? \App\Models\Tax::whereIn('id', $taxIds)->get(['id', 'tax', 'rate']) : collect();
+
+        $data = $clothType->toArray();
+        $data['amount'] = (float) $clothType->amount;
+        $data['tax_ids'] = array_map('intval', $taxIds);
+        $data['tax_list'] = $taxes;
+        $data['measurements'] = $clothType->clothMeasureType->map(function ($m) {
+            return ['id' => $m->id, 'title' => $m->title, 'unit' => $m->unit, 'order' => $m->order];
+        })->values();
+
+        return response()->json(['success' => true, 'data' => $data]);
+    }
+
     public function update(Request $request, $id)
     {
         $clothType = ClothType::where('id', $id)->where('parent_id', parentId())->first();

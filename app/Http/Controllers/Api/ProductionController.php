@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ProductionStage;
 use App\Models\Order;
 use App\Models\ProductionAssignment;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -57,10 +58,11 @@ class ProductionController extends Controller
         ]);
 
         $order = Order::where('parent_id', parentId())->findOrFail($request->order_id);
-        $order->production_stage_id = $request->stage_id;
+        // The stage must be one of this shop's kanban columns.
+        $stage = ProductionStage::where('parent_id', parentId())->findOrFail($request->stage_id);
+        $order->production_stage_id = $stage->id;
         $order->save();
 
-        $stage = ProductionStage::find($request->stage_id);
         if ($stage) {
             WhatsAppWebhookController::dispatchStageNotification($order->id, $stage->name);
             
@@ -113,12 +115,103 @@ class ProductionController extends Controller
         ]);
     }
 
+    /**
+     * Assign an order to a worker of the shop. Body: order_id (orders.id), staff_id or worker_id,
+     * optional piece_rate_pay, notes, stage_id.
+     */
+    public function assign(Request $request)
+    {
+        if (!$request->filled('staff_id') && $request->filled('worker_id')) {
+            $request->merge(['staff_id' => $request->worker_id]);
+        }
+
+        $request->validate([
+            'order_id' => 'required|integer',
+            'staff_id' => 'required|integer',
+            'piece_rate_pay' => 'nullable|numeric|min:0',
+            'notes' => 'nullable|string|max:2000',
+            'stage_id' => 'nullable|integer',
+        ]);
+
+        $order = Order::where('parent_id', parentId())->find($request->order_id);
+        if (!$order) {
+            return response()->json(['success' => false, 'message' => 'Order not found'], 404);
+        }
+
+        $worker = User::where('id', $request->staff_id)
+            ->where('parent_id', parentId())
+            ->whereNotIn('type', ['customer', 'owner', 'super admin'])
+            ->first();
+        if (!$worker) {
+            return response()->json(['success' => false, 'message' => 'This staff member does not belong to your shop.'], 422);
+        }
+
+        $stageId = $order->production_stage_id;
+        if ($request->filled('stage_id')) {
+            $stage = ProductionStage::where('parent_id', parentId())->find($request->stage_id);
+            if (!$stage) {
+                return response()->json(['success' => false, 'message' => 'Production stage not found'], 422);
+            }
+            $stageId = $stage->id;
+        }
+
+        $assignment = new ProductionAssignment();
+        $assignment->order_id = $order->id;
+        $assignment->worker_id = $worker->id;
+        $assignment->stage_id = $stageId;
+        $assignment->piece_rate_pay = (float) ($request->piece_rate_pay ?? 0);
+        $assignment->status = 'pending';
+        $assignment->notes = $request->notes;
+        $assignment->assigned_at = now();
+        $assignment->parent_id = parentId();
+        $assignment->save();
+
+        if (empty($order->responsible)) {
+            $order->responsible = $worker->id;
+            $order->save();
+        }
+
+        try {
+            NotificationController::createNotification(
+                $worker->id,
+                'production_assignment',
+                'New task assigned',
+                "Order #{$order->order_id} has been assigned to you.",
+                parentId()
+            );
+        } catch (\Throwable $e) {
+            \Log::warning('Assignment notification error: ' . $e->getMessage());
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Order assigned to ' . $worker->name,
+            'data' => [
+                'id' => $assignment->id,
+                'order_id' => $order->id,
+                'order_number' => $order->order_id,
+                'worker_id' => $worker->id,
+                'staff_id' => $worker->id,
+                'tailor_name' => $worker->name,
+                'stage_id' => $assignment->stage_id,
+                'piece_rate_pay' => (float) $assignment->piece_rate_pay,
+                'status' => $assignment->status,
+                'notes' => $assignment->notes,
+            ],
+        ]);
+    }
+
     public function updateAssignmentStatus(Request $request, $id)
     {
         $request->validate(['status' => 'required|in:pending,in_progress,completed']);
 
         $assignment = ProductionAssignment::where('parent_id', parentId())->findOrFail($id);
+        // Workers may only move their own tasks.
+        if (Auth::user()->type == 'employee' && $assignment->worker_id != Auth::id()) {
+            return response()->json(['success' => false, 'message' => 'Assignment not found'], 404);
+        }
         $assignment->status = $request->status;
+        $assignment->completed_at = $request->status === 'completed' ? now() : null;
         $assignment->save();
 
         return response()->json(['success' => true, 'message' => 'Status updated']);

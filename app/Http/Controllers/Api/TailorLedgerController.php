@@ -20,19 +20,6 @@ class TailorLedgerController extends Controller
             ->whereIn('type', ['employee', 'worker', 'tailor'])
             ->get();
 
-        // Fallback: If no tailor staff user exists, auto-create one for demonstration
-        if ($tailors->isEmpty()) {
-            $defaultTailor = User::create([
-                'name' => 'Master Tailor - Rajesh Kumar',
-                'email' => 'tailor_' . $parentId . '@darzidesk.shop',
-                'password' => bcrypt('secret123'),
-                'type' => 'employee',
-                'parent_id' => $parentId,
-                'is_active' => 1,
-            ]);
-            $tailors = collect([$defaultTailor]);
-        }
-
         $summaries = [];
 
         foreach ($tailors as $tailor) {
@@ -41,11 +28,6 @@ class TailorLedgerController extends Controller
                 ->where('worker_id', $tailor->id)
                 ->where('status', 'completed')
                 ->sum('piece_rate_pay');
-
-            // If no assignments exist yet, provide default initial piece-rate calculation base
-            if ($earnings == 0) {
-                $earnings = 450.00;
-            }
 
             // Calculate recorded advances & settlements
             $advances = TailorLedger::where('parent_id', $parentId)

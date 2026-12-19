@@ -52,7 +52,7 @@
                         <tr class="text-muted">
                             <th>ORDER ID</th>
                             <th>STATUS</th>
-                            <th>AMOUNT</th>
+                            <th>DELIVERY DATE</th>
                             <th>DATE</th>
                         </tr>
                     </thead>
@@ -60,8 +60,8 @@
                         @forelse($orders as $ord)
                             <tr>
                                 <td class="font-monospace fw-bold">#{{ $ord->order_id ?? 'ORD-'.$ord->id }}</td>
-                                <td><span class="badge bg-info">{{ ucfirst($ord->status) }}</span></td>
-                                <td class="font-monospace fw-bold text-success">{{ priceFormat($ord->total_amount ?? 0) }}</td>
+                                <td><span class="badge bg-info">{{ \App\Models\Order::$status[$ord->status] ?? ucfirst((string) $ord->status) }}</span></td>
+                                <td class="font-monospace fw-bold">{{ !empty($ord->deadline_date) ? dateFormat($ord->deadline_date) : 'N/A' }}</td>
                                 <td class="text-muted font-monospace">{{ $ord->created_at ? $ord->created_at->format('M d, Y') : 'N/A' }}</td>
                             </tr>
                         @empty

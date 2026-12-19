@@ -10,6 +10,7 @@ class RegisterReconciliation extends Model
     use HasFactory;
 
     protected $fillable = [
+        'parent_id',
         'reconciliation_date',
         'branch_id',
         'expected_cash',

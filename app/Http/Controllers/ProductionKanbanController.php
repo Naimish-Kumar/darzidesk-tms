@@ -59,27 +59,17 @@ class ProductionKanbanController extends Controller
     public function updateStage(Request $request)
     {
         $request->validate([
-            'order_id' => 'required|exists:orders,id',
-            'stage_id' => 'required|exists:production_stages,id',
+            'order_id' => 'required|integer',
+            'stage_id' => 'required|integer',
         ]);
 
+        // Both lookups are scoped to the current shop by ParentScope.
         $order = Order::findOrFail($request->order_id);
         $stage = ProductionStage::findOrFail($request->stage_id);
 
-        $order->production_stage_id = $stage->id;
-
-        // Sync status depending on stage slug
-        if ($stage->slug === 'delivered' || $stage->slug === 'ready-for-delivery') {
-            $order->status = 'delivered';
-        } elseif ($stage->slug === 'trial-fitting') {
-            $order->status = 'completed';
-        } elseif ($stage->slug === 'cutting' || $stage->slug === 'stitching-embroidery') {
-            $order->status = 'in_progress';
-        } elseif ($stage->slug === 'new-order') {
-            $order->status = 'pending';
-        }
-
-        $order->save();
+        // Same stage -> status mapping as the production pipeline; never auto-sets 'delivered'
+        // (delivery happens through invoicing).
+        ProductionPipelineController::applyStage($order, $stage);
 
         // Dispatch FCM Push Notification to Customer
         try {
@@ -112,13 +102,28 @@ class ProductionKanbanController extends Controller
     public function assignWorker(Request $request)
     {
         $request->validate([
-            'order_id' => 'required|exists:orders,id',
-            'worker_id' => 'required|exists:users,id',
+            'order_id' => 'required|integer',
+            'worker_id' => 'required|integer',
             'piece_rate_pay' => 'nullable|numeric|min:0',
             'notes' => 'nullable|string|max:500',
         ]);
 
         $order = Order::findOrFail($request->order_id);
+
+        // The worker must belong to this shop.
+        $parentId = parentId();
+        $worker = User::where('id', $request->worker_id)
+            ->where(function ($q) use ($parentId) {
+                $q->where('parent_id', $parentId)->orWhere('id', $parentId);
+            })
+            ->where('type', '!=', 'customer')
+            ->first();
+        if (!$worker) {
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => __('Worker not found.')], 422);
+            }
+            return redirect()->back()->with('error', __('Worker not found.'));
+        }
 
         ProductionAssignment::updateOrCreate(
             [

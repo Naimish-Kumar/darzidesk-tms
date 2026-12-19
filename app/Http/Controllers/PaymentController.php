@@ -7,6 +7,7 @@ use App\Models\CouponHistory;
 use App\Models\PackageTransaction;
 use App\Models\Subscription;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Srmklive\PayPal\Services\PayPal as PayPalClient;
 
 class PaymentController extends Controller
@@ -15,6 +16,26 @@ class PaymentController extends Controller
     {
         $paymentSetting = subscriptionPaymentSettings();
         return $paymentSetting;
+    }
+
+    /** Only the platform super admin may approve payments or assign plans by hand. */
+    private function ensureSuperAdmin()
+    {
+        if (!\Auth::check() || \Auth::user()->type !== 'super admin') {
+            abort(403, __('Permission Denied.'));
+        }
+    }
+
+    /** A gateway payment reference may unlock a plan only once. */
+    private function paymentAlreadyRecorded($reference): bool
+    {
+        return !empty($reference) && PackageTransaction::where('transaction_id', (string) $reference)->exists();
+    }
+
+    /** Amount in the smallest currency unit (paise, cents, kobo). */
+    private function minorUnits($amount): int
+    {
+        return (int) round(((float) $amount) * 100);
     }
 
     public function subscriptionBankTransfer(Request $request, $id)
@@ -32,13 +53,12 @@ class PaymentController extends Controller
         }
 
         if (!empty($request->payment_receipt)) {
-            $recieptFilenameWithExt = $request->file('payment_receipt')->getClientOriginalName();
-            $recieptFilename = pathinfo($recieptFilenameWithExt, PATHINFO_FILENAME);
-            $recieptExtension = $request->file('payment_receipt')->getClientOriginalExtension();
-            $recieptFileName = $recieptFilename . '_' . time() . '.' . $recieptExtension;
+            $recieptFileName = safeUploadName($request->file('payment_receipt'), ['jpg', 'jpeg', 'png', 'webp', 'pdf']);
+            if (!$recieptFileName) {
+                return redirect()->back()->with('error', __('Please upload the receipt as an image or PDF.'));
+            }
 
             $dir = storage_path('upload/payment_receipt');
-            $image_path = $dir . $recieptFilenameWithExt;
 
 
             if (!file_exists($dir)) {
@@ -75,6 +95,7 @@ class PaymentController extends Controller
 
     public function subscriptionManualAssignPackage(Request $request, $id, $user_id)
     {
+        $this->ensureSuperAdmin();
         $subscriptionId = \Illuminate\Support\Facades\Crypt::decrypt($id);
 
         $coupon = $request->coupon;
@@ -102,7 +123,11 @@ class PaymentController extends Controller
 
     public function subscriptionBankTransferAction($id,$status)
     {
-        $order=PackageTransaction::find($id);
+        $this->ensureSuperAdmin();
+        $order = PackageTransaction::where('payment_type', 'Bank Transfer')->findOrFail($id);
+        if (strtolower((string) $order->payment_status) !== 'pending') {
+            return redirect()->back()->with('error', __('This payment has already been processed.'));
+        }
         if($status=='accept'){
             $subscription=Subscription::find($order->subscription_id);
             $assignPlan = assignManuallySubscription($subscription->id,$order->user_id);
@@ -158,8 +183,8 @@ class PaymentController extends Controller
             $response = $provider->createOrder([
                 "intent" => "CAPTURE",
                 "application_context" => [
-                    "return_url" => route('subscription.paypal.status', [$subscriptionId, 'success'], ['coupon' => $request->coupon]),
-                    "cancel_url" => route('subscription.paypal.status', [$subscriptionId, 'cancel'], ['coupon' => $request->coupon]),
+                    "return_url" => route('subscription.paypal.status', [$subscriptionId, 'success', 'coupon' => $request->coupon]),
+                    "cancel_url" => route('subscription.paypal.status', [$subscriptionId, 'cancel', 'coupon' => $request->coupon]),
                 ],
                 "purchase_units" => [
                     0 => [
@@ -216,12 +241,25 @@ class PaymentController extends Controller
             $provider = new PayPalClient;
             $provider->setApiCredentials(config('paypal'));
             $provider->getAccessToken();
+            if ($this->paymentAlreadyRecorded($request['token'])) {
+                return redirect()->back()->with('error', __('This payment has already been used.'));
+            }
             $response = $provider->capturePaymentOrder($request['token']);
             if (isset($response['status']) && $response['status'] == 'COMPLETED') {
                 $coupon = $request->coupon;
-                $subscription=Subscription::find($subscriptionId);
+                $subscription=Subscription::findOrFail($subscriptionId);
                 $amount = Coupon::couponApply($subscriptionId,$coupon);
                 $packageTransId = uniqid('', true);
+
+                // The plan id comes from the return URL, so check PayPal actually charged this plan's price.
+                $captured = $response['purchase_units'][0]['payments']['captures'][0]['amount'] ?? [];
+                $expectedCurrency = strtoupper($paypalSetting['CURRENCY'] ?? '');
+                if ($this->minorUnits($captured['value'] ?? 0) !== $this->minorUnits($amount)
+                    || strtoupper($captured['currency_code'] ?? '') !== $expectedCurrency) {
+                    \Log::warning('PayPal subscription amount mismatch', ['user' => \Auth::id(), 'plan' => $subscriptionId, 'captured' => $captured]);
+                    return redirect()->back()->with('error', __('Payment amount does not match the selected plan.'));
+                }
+                $data['transaction_id'] = $request['token'];
 
                 $data['holder_name'] = $request->name;
                 $data['subscription_id'] = $subscription->id;
@@ -281,7 +319,18 @@ class PaymentController extends Controller
                     $responseData = json_decode($responseData->raw_body, true);
                 }
 
-                if (isset($responseData['status']) && $responseData['status'] == 'success') {
+                $paid = $responseData['data'] ?? [];
+                $paymentOk = isset($responseData['status']) && $responseData['status'] == 'success'
+                    && ($paid['status'] ?? '') === 'successful'
+                    && $this->minorUnits($paid['amount'] ?? 0) >= $this->minorUnits($amount)
+                    && strtoupper($paid['currency'] ?? '') === strtoupper($paymentSetting['CURRENCY'] ?? '');
+
+                if ($this->paymentAlreadyRecorded($txRef)) {
+                    return redirect()->back()->with('error', __('This payment has already been used.'));
+                }
+
+                if ($paymentOk) {
+                    $data['transaction_id'] = $txRef;
                     $packageTransId = uniqid('', true);
                     $data['holder_name'] = $request->name;
                     $data['subscription_id'] = $subscription->id;
@@ -396,10 +445,19 @@ class PaymentController extends Controller
                     $result = json_decode($responce, true);
                 }
 
-                if (isset($result['status']) && $result['status'] == true) {
-                    $status = $result['data']['status'];
+                $price = Coupon::couponApply($planID, $request->coupon_id);
+                $paid = $result['data'] ?? [];
+                $paymentOk = isset($result['status']) && $result['status'] == true
+                    && ($paid['status'] ?? '') === 'success'
+                    && (int) ($paid['amount'] ?? 0) === $this->minorUnits($price)
+                    && strtoupper($paid['currency'] ?? '') === strtoupper($this->currency);
 
-                    $price = Coupon::couponApply($planID, $request->coupon_id);
+                if ($this->paymentAlreadyRecorded($pay_id)) {
+                    return redirect()->route('subscriptions.index')->with('error', __('This payment has already been used.'));
+                }
+
+                if ($paymentOk) {
+                    $data['transaction_id'] = $pay_id;
                     $subscription = Subscription::find($planID);
                     $packageTransId = uniqid('', true);
 
@@ -498,11 +556,17 @@ class PaymentController extends Controller
         if ($plan) {
             try {
                 $api = new \Razorpay\Api\Api($this->razorpay_key, $this->razorpay_secret);
+                if ($this->paymentAlreadyRecorded($payment_id)) {
+                    return redirect()->route('subscriptions.index')->with('error', __('This payment has already been used.'));
+                }
                 $payment = $api->payment->fetch($payment_id);
+                $price = Coupon::couponApply($planID, $request->coupon_id);
 
-                if ($payment->status == 'captured') {
-                    $price = Coupon::couponApply($planID, $request->coupon_id);
+                if ($payment->status == 'captured'
+                    && (int) $payment->amount === $this->minorUnits($price)
+                    && strtoupper($payment->currency) === strtoupper($this->currency)) {
                     $packageTransId = uniqid('', true);
+                    $data['transaction_id'] = $payment_id;
 
                     $data['holder_name'] = $user->name;
                     $data['subscription_id'] = $plan->id;

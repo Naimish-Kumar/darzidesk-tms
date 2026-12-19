@@ -93,7 +93,7 @@ foreach ($segmentSlugs as $segSlug) {
 
 Route::get('/sitemap.xml', [App\Http\Controllers\SitemapController::class, 'index']);
 
-Route::get('home', [HomeController::class, 'index'])->name('home')->middleware(
+Route::get('home', [HomeController::class, 'index'])->name('home.dashboard')->middleware(
     [
 
         'XSS',

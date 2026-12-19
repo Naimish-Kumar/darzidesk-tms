@@ -11,8 +11,23 @@ use Illuminate\Support\Facades\Log;
 
 class WhatsAppWebhookController extends Controller
 {
+    /** The shop's Twilio / WhatsApp credentials are for the owner and managers only. */
+    private function canManageMessaging(): bool
+    {
+        $user = auth()->user();
+        return $user && in_array($user->type, ['owner', 'manager'], true);
+    }
+
+    private function forbidden()
+    {
+        return response()->json(['success' => false, 'message' => 'Only the shop owner or a manager can manage messaging.'], 403);
+    }
+
     public function getSettings()
     {
+        if (!$this->canManageMessaging()) {
+            return $this->forbidden();
+        }
         $settings = settings();
         return response()->json([
             'success' => true,
@@ -32,6 +47,9 @@ class WhatsAppWebhookController extends Controller
 
     public function updateSettings(Request $request)
     {
+        if (!$this->canManageMessaging()) {
+            return $this->forbidden();
+        }
         $post = [
             'whatsapp_enabled' => $request->whatsapp_enabled ? '1' : '0',
             'whatsapp_provider' => $request->whatsapp_provider ?? 'twilio',
@@ -49,6 +67,8 @@ class WhatsAppWebhookController extends Controller
                 ['value' => $value]
             );
         }
+
+        clearSettingsCache();
 
         return response()->json(['success' => true, 'message' => 'WhatsApp & SMS settings updated successfully']);
     }
@@ -171,6 +191,9 @@ class WhatsAppWebhookController extends Controller
 
     public function sendCustomNotification(Request $request)
     {
+        if (!$this->canManageMessaging()) {
+            return $this->forbidden();
+        }
         $request->validate([
             'phone_number' => 'required|string',
             'message' => 'required|string',

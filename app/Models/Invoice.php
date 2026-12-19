@@ -19,7 +19,6 @@ class Invoice extends Model
         'due_date',
         'status',
         'parent_id',
-        'order_id'
     ];
     public static $status = [
         'paid' => 'Paid',
@@ -36,6 +35,12 @@ class Invoice extends Model
     public function customers()
     {
         return $this->hasOne('App\Models\User', 'id', 'customer_id');
+    }
+
+    /** Singular alias used by the API and reports. */
+    public function customer()
+    {
+        return $this->customers();
     }
 
     public function shop()
@@ -86,8 +91,12 @@ class Invoice extends Model
 
     public function getPaidAmount()
     {
+        // Only money actually received counts: pending bank transfers and rejected payments don't.
         $totalPaid = 0;
         foreach ($this->payments as $itemPayment) {
+            if (in_array(strtolower((string) $itemPayment->payment_status), ['pending', 'reject', 'rejected', 'failed'], true)) {
+                continue;
+            }
             $totalPaid += $itemPayment->amount;
         }
         return $totalPaid;

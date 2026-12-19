@@ -28,10 +28,10 @@ class NoticeBoardController extends Controller
         
         // Handling file upload if needed (ignoring for simplified API unless passed as multipart)
         if ($request->hasFile('attachment')) {
-            $noteFilenameWithExt = $request->file('attachment')->getClientOriginalName();
-            $noteFilename = pathinfo($noteFilenameWithExt, PATHINFO_FILENAME);
-            $noteExtension = $request->file('attachment')->getClientOriginalExtension();
-            $noteFileName = $noteFilename . '_' . time() . '.' . $noteExtension;
+            $noteFileName = safeUploadName($request->file('attachment'), ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt']);
+            if (!$noteFileName) {
+                return response()->json(['success' => false, 'message' => 'This attachment type is not allowed.'], 422);
+            }
             $request->file('attachment')->storeAs('upload/applicant/attachment/', $noteFileName);
             $note->attachment = $noteFileName;
         }
@@ -66,10 +66,10 @@ class NoticeBoardController extends Controller
                 unlink($directory . '/' . $note->attachment);
             }
 
-            $noteFilenameWithExt = $request->file('attachment')->getClientOriginalName();
-            $noteFilename = pathinfo($noteFilenameWithExt, PATHINFO_FILENAME);
-            $noteExtension = $request->file('attachment')->getClientOriginalExtension();
-            $noteFileName = $noteFilename . '_' . time() . '.' . $noteExtension;
+            $noteFileName = safeUploadName($request->file('attachment'), ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt']);
+            if (!$noteFileName) {
+                return response()->json(['success' => false, 'message' => 'This attachment type is not allowed.'], 422);
+            }
             $request->file('attachment')->storeAs('upload/applicant/attachment/', $noteFileName);
             $note->attachment = $noteFileName;
         }

@@ -40,10 +40,10 @@ class NoticeBoardController extends Controller
             }
 
             if (!empty($request->attachment)) {
-                $noteFilenameWithExt = $request->file('attachment')->getClientOriginalName();
-                $noteFilename = pathinfo($noteFilenameWithExt, PATHINFO_FILENAME);
-                $noteExtension = $request->file('attachment')->getClientOriginalExtension();
-                $noteFileName = $noteFilename . '_' . time() . '.' . $noteExtension;
+                $noteFileName = safeUploadName($request->file('attachment'), ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt']);
+                if (!$noteFileName) {
+                    return redirect()->back()->with('error', __('This attachment type is not allowed.'));
+                }
                 $directory = storage_path('upload/applicant/attachment');
                 if (!file_exists($directory)) {
                     mkdir($directory, 0777, true);
@@ -99,10 +99,10 @@ class NoticeBoardController extends Controller
             $id = decrypt($id);
             $note = NoticeBoard::find($id);
             if (!empty($request->attachment)) {
-                $noteFilenameWithExt = $request->file('attachment')->getClientOriginalName();
-                $noteFilename = pathinfo($noteFilenameWithExt, PATHINFO_FILENAME);
-                $noteExtension = $request->file('attachment')->getClientOriginalExtension();
-                $noteFileName = $noteFilename . '_' . time() . '.' . $noteExtension;
+                $noteFileName = safeUploadName($request->file('attachment'), ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt']);
+                if (!$noteFileName) {
+                    return redirect()->back()->with('error', __('This attachment type is not allowed.'));
+                }
                 $directory = storage_path('upload/applicant/attachment');
                 if (!empty($note->attachment)) {
 

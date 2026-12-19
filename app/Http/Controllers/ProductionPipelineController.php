@@ -8,6 +8,51 @@ use Illuminate\Http\Request;
 
 class ProductionPipelineController extends Controller
 {
+    /**
+     * Order statuses that a production stage move must never overwrite.
+     * Delivery is only reached through invoicing; cancelled/on-hold are manual decisions.
+     */
+    const LOCKED_STATUSES = ['delivered', 'cancelled', 'on_hold'];
+
+    /**
+     * Single source of truth for production stage slug -> Order::$status key.
+     * Used by both the production pipeline and the production kanban.
+     * Returns null when the stage should not change the order status (custom stages).
+     * A stage never maps to 'delivered': delivery requires an invoice.
+     */
+    public static function statusForStage(?string $slug): ?string
+    {
+        $map = [
+            'new-order' => 'pending',
+            'cutting' => 'in_progress',
+            'stitching-embroidery' => 'in_progress',
+            'trial-fitting' => 'completed',
+            'ready-for-delivery' => 'ready_for_delivery',
+            'delivered' => 'ready_for_delivery',
+        ];
+
+        $status = $map[(string) $slug] ?? null;
+
+        return ($status !== null && array_key_exists($status, Order::$status)) ? $status : null;
+    }
+
+    /**
+     * Move an order to a production stage and sync its status using the shared mapping.
+     */
+    public static function applyStage(Order $order, ProductionStage $stage): Order
+    {
+        $order->production_stage_id = $stage->id;
+
+        $status = self::statusForStage($stage->slug);
+        if ($status !== null && !in_array($order->status, self::LOCKED_STATUSES, true)) {
+            $order->status = $status;
+        }
+
+        $order->save();
+
+        return $order;
+    }
+
     public function index()
     {
         $stages = ProductionStage::orderBy('order_index')->get();
@@ -19,9 +64,24 @@ class ProductionPipelineController extends Controller
             $stages = ProductionStage::orderBy('order_index')->get();
         }
 
-        $orders = Order::with(['customer', 'clothType'])->latest()->get();
+        $orders = Order::with(['customer', 'clothType'])
+            ->whereNotIn('status', ['delivered', 'cancelled'])
+            ->latest()
+            ->get();
+
+        // Orders created before stages existed belong to the first stage.
+        $firstStageId = optional($stages->first())->id;
+        $stageIds = $stages->pluck('id')->all();
+        $orders->each(function ($order) use ($firstStageId, $stageIds) {
+            if (empty($order->production_stage_id) || !in_array($order->production_stage_id, $stageIds)) {
+                $order->production_stage_id = $firstStageId;
+            }
+        });
+
         $totalInProduction = $orders->count();
-        $dueToday = $orders->where('delivery_date', date('Y-m-d'))->count();
+        $dueToday = $orders->filter(function ($order) {
+            return !empty($order->deadline_date) && date('Y-m-d', strtotime($order->deadline_date)) === date('Y-m-d');
+        })->count();
 
         return view('production.index', compact('stages', 'orders', 'totalInProduction', 'dueToday'));
     }
@@ -29,18 +89,15 @@ class ProductionPipelineController extends Controller
     public function updateStage(Request $request)
     {
         $request->validate([
-            'order_id' => 'required|exists:orders,id',
-            'stage_id' => 'required|exists:production_stages,id',
+            'order_id' => 'required|integer',
+            'stage_id' => 'required|integer',
         ]);
 
+        // Both lookups are scoped to the current shop by ParentScope.
         $order = Order::findOrFail($request->order_id);
         $stage = ProductionStage::findOrFail($request->stage_id);
 
-        $order->production_stage_id = $stage->id;
-        if (!empty($stage->slug)) {
-            $order->status = $stage->slug;
-        }
-        $order->save();
+        self::applyStage($order, $stage);
 
         // Dispatch FCM Push Notification & In-App Notification
         try {
@@ -62,6 +119,7 @@ class ProductionPipelineController extends Controller
         return response()->json([
             'success' => true,
             'message' => __('Order moved to ') . $stage->name,
+            'status' => $order->status,
         ]);
     }
 }

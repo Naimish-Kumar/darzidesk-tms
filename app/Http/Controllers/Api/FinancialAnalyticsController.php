@@ -18,16 +18,19 @@ class FinancialAnalyticsController extends Controller
         $currency = settings()['CURRENCY_SYMBOL'] ?? '₹';
 
         // Revenue
-        $totalRevenue = Invoice::where('parent_id', $parentId)->get()->sum(function ($inv) {
-            return $inv->items->sum(function ($item) {
-                return $item->price * $item->quantity;
-            });
+        $totalRevenue = Invoice::with('items')->where('parent_id', $parentId)->get()->sum(function ($inv) {
+            return (float) $inv->getInvoiceTotalAmount();
         });
 
-        // Payments received
-        $totalCollected = InvoicePayment::whereHas('invoice', function ($q) use ($parentId) {
+        // Payments received (pending bank transfers and rejected payments are not money in hand)
+        $totalCollected = InvoicePayment::whereHas('Invoice', function ($q) use ($parentId) {
             $q->where('parent_id', $parentId);
-        })->sum('amount');
+        })
+            ->where(function ($q) {
+                $q->whereNull('payment_status')
+                    ->orWhereNotIn(DB::raw('LOWER(payment_status)'), ['pending', 'reject', 'rejected', 'failed']);
+            })
+            ->sum('amount');
 
         // Outstanding receivables
         $totalReceivables = $totalRevenue - $totalCollected;
@@ -47,14 +50,18 @@ class FinancialAnalyticsController extends Controller
 
         // Monthly revenue breakdown (last 6 months)
         $driver = DB::connection()->getDriverName();
-        $dateFormat = $driver === 'sqlite' ? "strftime('%Y-%m', date)" : "DATE_FORMAT(date, '%Y-%m')";
+        $dateFormat = $driver === 'sqlite' ? "strftime('%Y-%m', payment_date)" : "DATE_FORMAT(payment_date, '%Y-%m')";
 
-        $monthlyRevenue = InvoicePayment::whereHas('invoice', function ($q) use ($parentId) {
+        $monthlyRevenue = InvoicePayment::whereHas('Invoice', function ($q) use ($parentId) {
             $q->where('parent_id', $parentId);
         })
-            ->where('date', '>=', now()->subMonths(6)->format('Y-m-d'))
+            ->where(function ($q) {
+                $q->whereNull('payment_status')
+                    ->orWhereNotIn(DB::raw('LOWER(payment_status)'), ['pending', 'reject', 'rejected', 'failed']);
+            })
+            ->where('payment_date', '>=', now()->subMonths(6)->startOfMonth()->format('Y-m-d'))
             ->selectRaw("{$dateFormat} as month, SUM(amount) as total")
-            ->groupBy('month')
+            ->groupBy(DB::raw($dateFormat))
             ->orderBy('month')
             ->get();
 

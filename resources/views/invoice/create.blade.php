@@ -36,9 +36,9 @@
             </div>
         @endif --}}
         <div class="form-group">
-            {{ Form::label('order_id', __('Order'), ['class' => 'form-label']) }}
-            <div id="order_display" class="mt-2 text-primary fw-bold">
-                {{ __('No order selected') }}
+            {{ Form::label('order_ids', __('Orders to invoice'), ['class' => 'form-label']) }}
+            <div id="order_display" class="mt-2">
+                <span class="text-muted">{{ __('No order selected') }}</span>
             </div>
         </div>
 
@@ -55,32 +55,42 @@
 {{ Form::close() }}
 
 <script>
-    $(document).on('change', '#customer_id', function() {
-        let customerId = $(this).val();
+    function loadInvoiceOrders(customerId) {
         let orderDisplay = $('#order_display');
-
-        orderDisplay.text("{{ __('Loading...') }}");
-
-        if (customerId) {
-            $.ajax({
-                url: "{{ route('orders.byCustomer') }}",
-                data: {
-                    customer_id: customerId
-                },
-                success: function(data) {
-                    orderDisplay.empty();
-
-                    if ($.isEmptyObject(data)) {
-                        orderDisplay.text("{{ __('No orders found') }}");
-                    } else {
-                        let orders = Object.values(data).join(', ');
-                        orderDisplay.text(orders);
-
-                    }
-                }
-            });
-        } else {
-            orderDisplay.text("{{ __('No order selected') }}");
+        if (!customerId) {
+            orderDisplay.html('<span class="text-muted">{{ __('No order selected') }}</span>');
+            return;
         }
+        orderDisplay.text("{{ __('Loading...') }}");
+        $.ajax({
+            url: "{{ route('orders.byCustomer') }}",
+            data: {
+                customer_id: customerId
+            },
+            success: function(data) {
+                orderDisplay.empty();
+                if ($.isEmptyObject(data)) {
+                    orderDisplay.html('<span class="text-muted">{{ __('No uninvoiced open orders found') }}</span>');
+                    return;
+                }
+                orderDisplay.append('<input type="hidden" name="order_selection" value="1">');
+                $.each(data, function(id, label) {
+                    let row = $('<div class="form-check"></div>');
+                    let input = $('<input type="checkbox" class="form-check-input" name="order_ids[]" checked>')
+                        .val(id).attr('id', 'invoice_order_' + id);
+                    let lbl = $('<label class="form-check-label"></label>').attr('for', 'invoice_order_' + id).text(label);
+                    row.append(input).append(lbl);
+                    orderDisplay.append(row);
+                });
+            }
+        });
+    }
+
+    $(document).on('change', '#customer_id', function() {
+        loadInvoiceOrders($(this).val());
     });
+
+    @if (isset($selectedCustomerId) && !empty($selectedCustomerId))
+        loadInvoiceOrders("{{ $selectedCustomerId }}");
+    @endif
 </script>

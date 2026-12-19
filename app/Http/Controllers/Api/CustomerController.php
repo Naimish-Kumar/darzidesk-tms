@@ -3,12 +3,37 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Customer;
 use App\Models\User;
 use App\Models\MeasurementHistory;
 use Illuminate\Http\Request;
 
 class CustomerController extends Controller
 {
+    /** Fitting profile fields live on the customers table (customers.user_id = users.id), not on users. */
+    private function profileFor(User $user): ?Customer
+    {
+        return Customer::where('user_id', $user->id)->where('parent_id', parentId())->first();
+    }
+
+    private function nextCustomerNumber(): int
+    {
+        return ((int) Customer::where('parent_id', parentId())->max('customer_id')) + 1;
+    }
+
+    private function customerPayload(User $user, ?Customer $profile): array
+    {
+        return array_merge($user->toArray(), [
+            'customer_number' => $profile->customer_id ?? null,
+            'body_shape' => $profile->body_shape ?? null,
+            'posture_notes' => $profile->posture_notes ?? null,
+            'fitting_photo' => $profile->fitting_photo ?? null,
+            'notes' => $profile->notes ?? null,
+            'city' => $user->city ?? ($profile->city ?? null),
+            'address' => $user->address ?? ($profile->address ?? null),
+        ]);
+    }
+
     public function index()
     {
         $customers = User::where('parent_id', parentId())
@@ -42,10 +67,12 @@ class CustomerController extends Controller
                 ];
             });
 
+        $profile = $this->profileFor($customer);
+
         return response()->json([
             'success' => true,
-            'data' => $customer,
-            'fitting_photo_url' => $customer->fitting_photo ? asset('storage/' . $customer->fitting_photo) : null,
+            'data' => $this->customerPayload($customer, $profile),
+            'fitting_photo_url' => !empty($profile->fitting_photo) ? asset('storage/' . $profile->fitting_photo) : null,
             'measurement_history' => $measurementHistory,
         ]);
     }
@@ -70,16 +97,33 @@ class CustomerController extends Controller
             'name' => $request->name,
             'email' => $request->email,
             'phone_number' => $request->phone_number,
-            'body_shape' => $request->body_shape,
-            'posture_notes' => $request->posture_notes,
-            'fitting_photo' => $fittingPhotoPath,
-            'password' => \Hash::make('customer123'),
+            'city' => $request->city,
+            'address' => $request->address,
+            // Random password: the customer sets their own through "Forgot password" if they want app access.
+            'password' => \Hash::make(\Illuminate\Support\Str::random(40)),
             'type' => 'customer',
             'parent_id' => parentId(),
             'lang' => 'en',
         ]);
 
-        return response()->json(['success' => true, 'data' => $customer]);
+        $customerRole = \Spatie\Permission\Models\Role::where('parent_id', parentId())->where('name', 'customer')->first();
+        if ($customerRole) {
+            $customer->assignRole($customerRole);
+        }
+
+        $profile = new Customer();
+        $profile->user_id = $customer->id;
+        $profile->customer_id = $this->nextCustomerNumber();
+        $profile->city = $request->city;
+        $profile->address = $request->address;
+        $profile->notes = $request->notes;
+        $profile->body_shape = $request->body_shape;
+        $profile->posture_notes = $request->posture_notes;
+        $profile->fitting_photo = $fittingPhotoPath;
+        $profile->parent_id = parentId();
+        $profile->save();
+
+        return response()->json(['success' => true, 'data' => $this->customerPayload($customer, $profile)]);
     }
 
     public function update(Request $request, $id)
@@ -100,16 +144,28 @@ class CustomerController extends Controller
         $customer->name = $request->name;
         $customer->email = $request->email;
         if ($request->phone_number) $customer->phone_number = $request->phone_number;
-        if ($request->has('body_shape')) $customer->body_shape = $request->body_shape;
-        if ($request->has('posture_notes')) $customer->posture_notes = $request->posture_notes;
-
-        if ($request->hasFile('fitting_photo')) {
-            $customer->fitting_photo = $request->file('fitting_photo')->store('fitting_photos', 'public');
-        }
-
+        if ($request->has('city')) $customer->city = $request->city;
+        if ($request->has('address')) $customer->address = $request->address;
         $customer->save();
 
-        return response()->json(['success' => true, 'message' => 'Customer updated successfully', 'data' => $customer]);
+        $profile = $this->profileFor($customer);
+        if (!$profile) {
+            $profile = new Customer();
+            $profile->user_id = $customer->id;
+            $profile->customer_id = $this->nextCustomerNumber();
+            $profile->parent_id = parentId();
+        }
+        if ($request->has('body_shape')) $profile->body_shape = $request->body_shape;
+        if ($request->has('posture_notes')) $profile->posture_notes = $request->posture_notes;
+        if ($request->has('notes')) $profile->notes = $request->notes;
+        if ($request->has('city')) $profile->city = $request->city;
+        if ($request->has('address')) $profile->address = $request->address;
+        if ($request->hasFile('fitting_photo')) {
+            $profile->fitting_photo = $request->file('fitting_photo')->store('fitting_photos', 'public');
+        }
+        $profile->save();
+
+        return response()->json(['success' => true, 'message' => 'Customer updated successfully', 'data' => $this->customerPayload($customer, $profile)]);
     }
 
     public function destroy($id)
@@ -118,6 +174,7 @@ class CustomerController extends Controller
         if (!$customer) {
             return response()->json(['success' => false, 'message' => 'Customer not found'], 404);
         }
+        Customer::where('user_id', $customer->id)->where('parent_id', parentId())->delete();
         $customer->delete();
         return response()->json(['success' => true, 'message' => 'Customer deleted successfully']);
     }

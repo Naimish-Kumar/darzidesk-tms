@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\ShopRecords;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Order;
@@ -15,6 +16,46 @@ use Illuminate\Validation\ValidationException;
 
 class CustomerPortalController extends Controller
 {
+    use ShopRecords;
+
+    /** Closed order statuses (Order::$status slugs are lowercase). */
+    private const CLOSED_STATUSES = ['delivered', 'cancelled', 'completed'];
+
+    /** An active shop owner account a customer can book with / order from. */
+    private function findShop($shopId): ?User
+    {
+        return User::where('id', $shopId)->where('type', 'owner')->where('is_active', 1)->first();
+    }
+
+    /** Map the portal's free-text service name onto the appointment type values the shop app uses. */
+    private function appointmentType(?string $service): string
+    {
+        $service = strtolower((string) $service);
+        if (str_contains($service, 'pickup')) return 'home_pickup';
+        if (str_contains($service, 'consult')) return 'consultation';
+        if (str_contains($service, 'trial')) return 'trial';
+        return 'in_store_fitting';
+    }
+
+    private function appointmentPayload(Appointment $a, $shops): array
+    {
+        $shop = $shops->get($a->parent_id);
+        $shopInfo = $shop ? [
+            'id' => $shop->id,
+            'name' => $shop->name,
+            'shop_name' => $shop->shop_name ?: $shop->name,
+            'phone_number' => $shop->phone_number,
+        ] : null;
+
+        return array_merge($a->toArray(), [
+            'time_slot' => $a->appointment_time,
+            'service_type' => $a->service_type ?: ucwords(str_replace('_', ' ', (string) $a->type)),
+            'shop_id' => $a->parent_id,
+            'shop_name' => $shopInfo['shop_name'] ?? null,
+            'tailor' => $shopInfo,
+        ]);
+    }
+
     /**
      * Self-registration for end customers
      */
@@ -66,18 +107,29 @@ class CustomerPortalController extends Controller
     {
         $user = $request->user();
 
-        $activeOrders = Order::where('customer_id', $user->id)
-            ->whereNotIn('status', ['Delivered', 'Cancelled'])
+        // Filtered by the customer's own id, so orders placed with any shop (marketplace) are included.
+        $activeOrders = Order::withoutGlobalScopes()
+            ->where('customer_id', $user->id)
+            ->whereNotIn('status', self::CLOSED_STATUSES)
             ->with(['productionStage', 'clothTypes'])
+            ->orderBy('id', 'desc')
             ->get();
 
-        $upcomingAppointments = Appointment::where('customer_id', $user->id)
+        $appointments = Appointment::where('customer_id', $user->id)
             ->where('appointment_date', '>=', date('Y-m-d'))
+            ->whereNotIn('status', ['cancelled', 'completed'])
             ->orderBy('appointment_date', 'asc')
             ->get();
+        $shops = User::whereIn('id', $appointments->pluck('parent_id')->filter()->unique())->get()->keyBy('id');
+        $upcomingAppointments = $appointments->map(function ($a) use ($shops) {
+            return $this->appointmentPayload($a, $shops);
+        })->values();
 
-        $unpaidInvoices = Invoice::where('customer_id', $user->id)
-            ->where('payment_status', '!=', 'Paid')
+        // invoices has no payment_status column: the status column holds paid / unpaid / partial_paid.
+        $unpaidInvoices = Invoice::withoutGlobalScopes()
+            ->with(['items', 'payments'])
+            ->where('customer_id', $user->id)
+            ->where('status', '!=', 'paid')
             ->get();
 
         return response()->json([
@@ -87,6 +139,9 @@ class CustomerPortalController extends Controller
                 'active_orders' => $activeOrders,
                 'upcoming_appointments' => $upcomingAppointments,
                 'unpaid_invoices_count' => $unpaidInvoices->count(),
+                'unpaid_amount' => round($unpaidInvoices->sum(function ($inv) {
+                    return max(0, (float) $inv->getInvoiceDueAmount());
+                }), 2),
             ]
         ]);
     }
@@ -98,7 +153,8 @@ class CustomerPortalController extends Controller
     {
         $user = $request->user();
 
-        $orders = Order::where('customer_id', $user->id)
+        $orders = Order::withoutGlobalScopes()
+            ->where('customer_id', $user->id)
             ->with(['productionStage', 'clothTypes'])
             ->orderBy('id', 'desc')
             ->get()
@@ -111,7 +167,8 @@ class CustomerPortalController extends Controller
                     'stage_name' => $order->productionStage->name ?? 'Pending',
                     'deadline_date' => $order->deadline_date,
                     'tracking_token' => $order->tracking_token,
-                    'total_amount' => $order->total_amount ?? 0,
+                    'total_amount' => $this->orderAmount($order),
+                    'status_label' => Order::$status[$order->status] ?? ucfirst(str_replace('_', ' ', (string) $order->status)),
                     'created_at' => $order->created_at ? $order->created_at->format('Y-m-d H:i') : null,
                 ];
             });
@@ -177,7 +234,7 @@ class CustomerPortalController extends Controller
     {
         $user = $request->user();
 
-        $invoices = Invoice::where('customer_id', $user->id)
+        $invoices = Invoice::withoutGlobalScopes()->where('customer_id', $user->id)
             ->with(['items', 'payments', 'shop:id,name,shop_name,phone_number,address,city'])
             ->orderBy('id', 'desc')
             ->get();
@@ -196,13 +253,15 @@ class CustomerPortalController extends Controller
         $user = $request->user();
 
         $appointments = Appointment::where('customer_id', $user->id)
-            ->with('tailor:id,name,shop_name,phone_number')
             ->orderBy('appointment_date', 'desc')
             ->get();
+        $shops = User::whereIn('id', $appointments->pluck('parent_id')->filter()->unique())->get()->keyBy('id');
 
         return response()->json([
             'success' => true,
-            'data' => $appointments
+            'data' => $appointments->map(function ($a) use ($shops) {
+                return $this->appointmentPayload($a, $shops);
+            })->values(),
         ]);
     }
 
@@ -215,36 +274,49 @@ class CustomerPortalController extends Controller
 
         $request->validate([
             'shop_id' => 'required|integer',
-            'appointment_date' => 'required|date',
-            'time_slot' => 'required|string',
-            'service_type' => 'nullable|string',
-            'notes' => 'nullable|string',
+            'appointment_date' => 'required|date|after_or_equal:today',
+            'time_slot' => 'required|string|max:50',
+            'service_type' => 'nullable|string|max:255',
+            'notes' => 'nullable|string|max:2000',
         ]);
 
-        $appointment = Appointment::create([
+        $shop = $this->findShop($request->shop_id);
+        if (!$shop) {
+            return response()->json(['success' => false, 'message' => 'Tailor shop not found.'], 404);
+        }
+
+        // appointments.customer_id holds users.id (see migration 2026_12_18_100100); status "pending"
+        // marks a customer request the shop still has to confirm.
+        $appointment = new Appointment();
+        $appointment->forceFill([
             'customer_id' => $user->id,
-            'tailor_id' => $request->shop_id,
-            'parent_id' => $request->shop_id,
+            'tailor_id' => $shop->id,
+            'parent_id' => $shop->id,
             'appointment_date' => $request->appointment_date,
-            'time_slot' => $request->time_slot,
+            'appointment_time' => $request->time_slot,
+            'type' => $this->appointmentType($request->service_type),
             'service_type' => $request->service_type ?? 'Trial Session',
             'notes' => $request->notes,
             'status' => 'pending',
         ]);
+        $appointment->save();
 
-        // Send notification to Tailor Shop Owner
-        NotificationController::createNotification(
-            $request->shop_id,
-            'appointment',
-            'New Fitting Appointment Request',
-            "Customer {$user->name} requested a fitting appointment for " . ($request->appointment_date ?? 'upcoming date') . " ({$request->time_slot}).",
-            $request->shop_id
-        );
+        try {
+            NotificationController::createNotification(
+                $shop->id,
+                'appointment',
+                'New Fitting Appointment Request',
+                "Customer {$user->name} requested a fitting appointment for {$request->appointment_date} ({$request->time_slot}).",
+                $shop->id
+            );
+        } catch (\Throwable $e) {
+            \Log::warning('Appointment notification error: ' . $e->getMessage());
+        }
 
         return response()->json([
             'success' => true,
             'message' => 'Appointment booked successfully! Tailor shop will confirm your slot.',
-            'data' => $appointment
+            'data' => $this->appointmentPayload($appointment, collect([$shop->id => $shop])),
         ]);
     }
 
@@ -253,43 +325,59 @@ class CustomerPortalController extends Controller
      */
     public function requestCustomOrder(Request $request)
     {
-        $user = $request->user() ?? auth()->user();
-        $userId = $user?->id ?? 1;
+        $user = $request->user();
 
         $request->validate([
             'shop_id' => 'required|integer',
             'cloth_type_id' => 'nullable|integer',
             'cloth_title' => 'required|string|max:255',
-            'fabric_details' => 'nullable|string',
+            'fabric_details' => 'nullable|string|max:255',
             'deadline_date' => 'required|date',
-            'notes' => 'nullable|string',
+            'notes' => 'nullable|string|max:2000',
         ]);
 
-        $orderId = 'ORD-' . strtoupper(\Str::random(6));
+        $shop = $this->findShop($request->shop_id);
+        if (!$shop) {
+            return response()->json(['success' => false, 'message' => 'Tailor shop not found.'], 404);
+        }
+
+        // Only accept a cloth type of the chosen shop; otherwise the title is kept in the notes.
+        $clothTypeId = 0;
+        if ($request->filled('cloth_type_id')) {
+            $clothType = \App\Models\ClothType::withoutGlobalScopes()
+                ->where('parent_id', $shop->id)
+                ->find($request->cloth_type_id);
+            $clothTypeId = $clothType ? $clothType->id : 0;
+        }
+
         $trackingToken = \Str::uuid()->toString();
 
-        $order = Order::create([
-            'order_id' => $orderId,
-            'tracking_token' => $trackingToken,
-            'customer_id' => $userId,
-            'cloth_type' => $request->cloth_type_id ?? 1,
-            'order_date' => date('Y-m-d'),
-            'deadline_date' => $request->deadline_date,
-            'quantity' => 1,
-            'febric' => $request->fabric_details ?? 'Customer Provided Fabric',
-            'status' => 'Pending Approval',
-            'notes' => 'Custom Request (' . $request->cloth_title . '): ' . ($request->notes ?? ''),
-            'parent_id' => $request->shop_id,
-        ]);
+        $order = new Order();
+        $order->parent_id = $shop->id;
+        $order->order_id = $this->nextOrderNumber($shop->id); // integer column
+        $order->tracking_token = $trackingToken;
+        $order->customer_id = $user->id;
+        $order->cloth_type = $clothTypeId;
+        $order->order_date = date('Y-m-d');
+        $order->deadline_date = $request->deadline_date;
+        $order->quantity = 1;
+        $order->febric = $request->fabric_details ?? 'Customer Provided Fabric';
+        $order->status = 'pending';
+        $order->notes = 'Custom Request (' . $request->cloth_title . '): ' . ($request->notes ?? '');
+        $order->production_stage_id = $this->firstProductionStageId($shop->id);
+        $order->save();
 
-        // Send notification to Tailor Shop Owner
-        NotificationController::createNotification(
-            $request->shop_id,
-            'order',
-            'New Custom Stitching Order Inquiry',
-            "Customer {$user->name} submitted a custom order inquiry for {$request->cloth_title} (Target: {$request->deadline_date}).",
-            $request->shop_id
-        );
+        try {
+            NotificationController::createNotification(
+                $shop->id,
+                'order',
+                'New Custom Stitching Order Inquiry',
+                "Customer {$user->name} submitted a custom order inquiry for {$request->cloth_title} (Target: {$request->deadline_date}).",
+                $shop->id
+            );
+        } catch (\Throwable $e) {
+            \Log::warning('Custom order notification error: ' . $e->getMessage());
+        }
 
         return response()->json([
             'success' => true,

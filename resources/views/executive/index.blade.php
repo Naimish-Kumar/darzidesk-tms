@@ -287,235 +287,159 @@
             <div class="stats-grid">
                 <div class="stat-card">
                     <div class="stat-card-header">
-                        <div class="stat-title">Total Revenue (Consolidated)</div>
+                        <div class="stat-title">{{ __('Total Revenue (Invoiced)') }}</div>
                         <span class="material-symbols-outlined stat-icon">payments</span>
                     </div>
-                    <div class="stat-val">$1,284,500.0</div>
-                    <div class="stat-sub" style="color:#10B981;">↗ +12.4% from last month</div>
+                    <div class="stat-val">{{ priceFormat($totalRevenue) }}</div>
+                    <div class="stat-sub" style="color:var(--text-muted);">{{ __('Collected') }}: {{ priceFormat($totalCollected) }}</div>
                 </div>
 
                 <div class="stat-card">
                     <div class="stat-card-header">
-                        <div class="stat-title">Total Orders</div>
+                        <div class="stat-title">{{ __('Total Orders') }}</div>
                         <span class="material-symbols-outlined stat-icon">shopping_bag</span>
                     </div>
-                    <div class="stat-val">4,822</div>
-                    <div class="stat-sub" style="color:#10B981;">↗ +5.2% vs target</div>
+                    <div class="stat-val">{{ number_format($totalOrders) }}</div>
+                    <div class="stat-sub" style="color:var(--text-muted);">{{ number_format($activeOrders) }} {{ __('active') }}</div>
                 </div>
 
                 <div class="stat-card">
                     <div class="stat-card-header">
-                        <div class="stat-title">Avg. Order Value</div>
+                        <div class="stat-title">{{ __('Avg. Order Value') }}</div>
                         <span class="material-symbols-outlined stat-icon">bar_chart</span>
                     </div>
-                    <div class="stat-val">$266.38</div>
-                    <div class="stat-sub" style="color:var(--text-muted);">— Stable performance</div>
+                    <div class="stat-val">{{ priceFormat($avgOrderValue) }}</div>
+                    <div class="stat-sub" style="color:var(--text-muted);">{{ __('Invoiced revenue / orders') }}</div>
                 </div>
 
                 <div class="stat-card">
                     <div class="stat-card-header">
-                        <div class="stat-title">Global Profit Margin</div>
+                        <div class="stat-title">{{ __('Net Profit Margin') }}</div>
                         <span class="material-symbols-outlined stat-icon">show_chart</span>
                     </div>
-                    <div class="stat-val">34.8%</div>
-                    <div class="stat-sub" style="color:#E53E3E;">↘ -0.4% (Material costs)</div>
+                    <div class="stat-val">{{ number_format($profitMargin, 1) }}%</div>
+                    <div class="stat-sub" style="color:var(--text-muted);">{{ __('Expenses') }}: {{ priceFormat($totalExpenses) }}</div>
                 </div>
             </div>
 
             <!-- Middle Split 2 Columns -->
             <div class="grid-2col">
-                <!-- Branch Performance Table -->
+                <!-- Branches -->
                 <div class="card-box">
                     <div class="card-box-header">
-                        <div class="card-box-title">Branch Performance</div>
-                        <div style="display:flex; gap:10px; font-size:12px; font-weight:700;">
-                            <select style="border:1px solid var(--card-border); border-radius:6px; padding:4px 8px; font-family:var(--font-main);"><option>This Month ▾</option></select>
-                            <select style="border:1px solid var(--card-border); border-radius:6px; padding:4px 8px; font-family:var(--font-main);"><option>All Locations ▾</option></select>
-                        </div>
+                        <div class="card-box-title">{{ __('Branches') }}</div>
                     </div>
 
-                    <table class="branch-table">
-                        <thead>
-                            <tr>
-                                <th>BRANCH NAME</th>
-                                <th>REVENUE (MTD)</th>
-                                <th>GROWTH</th>
-                                <th>ACTIVE ORDERS</th>
-                                <th>CAPACITY</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <div style="display:flex; align-items:center; gap:10px;">
-                                        <div class="branch-avatar-circle" style="background:#26A69A;">LC</div>
-                                        <div>
-                                            <strong>London Central</strong>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td style="font-family:var(--font-code); font-weight:800;">$412,400</td>
-                                <td><span class="growth-pill-green">+18.2%</span></td>
-                                <td>1,120</td>
-                                <td><span class="capacity-dot" style="background:#10B981;"></span> Optimal</td>
-                            </tr>
-
-                            <tr>
-                                <td>
-                                    <div style="display:flex; align-items:center; gap:10px;">
-                                        <div class="branch-avatar-circle" style="background:#006A67;">DM</div>
-                                        <div>
-                                            <strong>Dubai Marina</strong>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td style="font-family:var(--font-code); font-weight:800;">$388,200</td>
-                                <td><span class="growth-pill-green">+11.5%</span></td>
-                                <td>895</td>
-                                <td><span class="capacity-dot" style="background:#10B981;"></span> Optimal</td>
-                            </tr>
-
-                            <tr>
-                                <td>
-                                    <div style="display:flex; align-items:center; gap:10px;">
-                                        <div class="branch-avatar-circle" style="background:#8B5CF6;">NS</div>
-                                        <div>
-                                            <strong>New York Soho</strong>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td style="font-family:var(--font-code); font-weight:800;">$294,000</td>
-                                <td><span class="growth-pill-red">-2.4%</span></td>
-                                <td>940</td>
-                                <td><span class="capacity-dot" style="background:#D69E2E;"></span> Near Limit</td>
-                            </tr>
-
-                            <tr>
-                                <td>
-                                    <div style="display:flex; align-items:center; gap:10px;">
-                                        <div class="branch-avatar-circle" style="background:#64748B;">PG</div>
-                                        <div>
-                                            <strong>Paris Ginza</strong>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td style="font-family:var(--font-code); font-weight:800;">$189,900</td>
-                                <td><span class="growth-pill-green">+4.8%</span></td>
-                                <td>542</td>
-                                <td><span class="capacity-dot" style="background:#10B981;"></span> Optimal</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                    @if ($branches->isEmpty())
+                        <div style="padding:24px 0; text-align:center; color:var(--text-muted); font-size:13px;">
+                            {{ __('No branches added yet.') }}
+                            <a href="{{ route('branches.index') }}" style="color:var(--primary-teal); font-weight:700;">{{ __('Add a branch') }}</a>
+                        </div>
+                    @else
+                        <table class="branch-table">
+                            <thead>
+                                <tr>
+                                    <th>{{ __('BRANCH NAME') }}</th>
+                                    <th>{{ __('CODE') }}</th>
+                                    <th>{{ __('PHONE') }}</th>
+                                    <th>{{ __('STATUS') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($branches as $branch)
+                                    <tr>
+                                        <td>
+                                            <div style="display:flex; align-items:center; gap:10px;">
+                                                <div class="branch-avatar-circle" style="background:#26A69A;">{{ strtoupper(mb_substr($branch->name ?? '-', 0, 2)) }}</div>
+                                                <strong>{{ $branch->name }}</strong>
+                                            </div>
+                                        </td>
+                                        <td>{{ $branch->code ?? '-' }}</td>
+                                        <td>{{ $branch->phone ?? '-' }}</td>
+                                        <td>
+                                            @if ($branch->is_active ?? true)
+                                                <span class="capacity-dot" style="background:#10B981;"></span> {{ __('Active') }}
+                                            @else
+                                                <span class="capacity-dot" style="background:#718096;"></span> {{ __('Inactive') }}
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                        <div style="font-size:11px; color:var(--text-muted); margin-top:10px;">
+                            {{ __('Per-branch revenue is not available because orders are not linked to branches yet.') }}
+                        </div>
+                    @endif
                 </div>
 
-                <!-- Elite Artisans Leaderboard -->
+                <!-- Top Artisans -->
                 <div class="card-box">
                     <div class="card-box-header">
                         <div class="card-box-title" style="display:flex; align-items:center; gap:6px;">
                             <span class="material-symbols-outlined" style="color:var(--primary-teal);">military_tech</span>
-                            Elite Artisans
+                            {{ __('Top Artisans') }}
                         </div>
                     </div>
 
                     <div class="artisan-list">
-                        <!-- Rank 1 -->
-                        <div class="artisan-row">
-                            <div class="artisan-left">
-                                <div class="artisan-avatar-wrap">
-                                    <img src="{{ asset('assets/images/onboarding_tailor.jpg') }}" class="artisan-avatar" alt="Artisan">
-                                    <div class="rank-badge" style="background:#10B981;">1</div>
+                        @forelse ($topArtisans as $artisan)
+                            <div class="artisan-row">
+                                <div class="artisan-left">
+                                    <div class="artisan-avatar-wrap">
+                                        <img src="{{ $artisan->avatar }}" class="artisan-avatar" alt="{{ $artisan->name }}">
+                                        <div class="rank-badge" style="background:#006A67;">{{ $artisan->rank }}</div>
+                                    </div>
+                                    <div>
+                                        <div class="artisan-name">{{ $artisan->name }}</div>
+                                        <div class="artisan-sub">{{ $artisan->title }} &bull; {{ $artisan->orders }} {{ __('orders') }}, {{ $artisan->completed }} {{ __('completed') }}</div>
+                                    </div>
                                 </div>
                                 <div>
-                                    <div class="artisan-name">Alessandro Rossi</div>
-                                    <div class="artisan-sub">Milan Hub • Master Tailor</div>
+                                    <div class="artisan-rev">{{ priceFormat($artisan->revenue) }}</div>
+                                    <div style="font-size:9.5px; color:var(--text-muted); text-align:right;">{{ __('INVOICED') }}</div>
                                 </div>
                             </div>
-                            <div>
-                                <div class="artisan-rev">$42.5k</div>
-                                <div style="font-size:9.5px; color:var(--text-muted); text-align:right;">REVENUE</div>
+                        @empty
+                            <div style="padding:24px 0; text-align:center; color:var(--text-muted); font-size:13px;">
+                                {{ __('No staff have been assigned orders yet.') }}
                             </div>
-                        </div>
-
-                        <!-- Rank 2 -->
-                        <div class="artisan-row">
-                            <div class="artisan-left">
-                                <div class="artisan-avatar-wrap">
-                                    <img src="{{ asset('assets/images/hero_tailor_atelier.jpg') }}" class="artisan-avatar" alt="Artisan">
-                                    <div class="rank-badge" style="background:#006A67;">2</div>
-                                </div>
-                                <div>
-                                    <div class="artisan-name">Elena Vance</div>
-                                    <div class="artisan-sub">London Central • Senior Stylist</div>
-                                </div>
-                            </div>
-                            <div>
-                                <div class="artisan-rev">$38.1k</div>
-                                <div style="font-size:9.5px; color:var(--text-muted); text-align:right;">REVENUE</div>
-                            </div>
-                        </div>
-
-                        <!-- Rank 3 -->
-                        <div class="artisan-row">
-                            <div class="artisan-left">
-                                <div class="artisan-avatar-wrap">
-                                    <img src="{{ asset('assets/images/bespoke_tailor_atelier_hero.jpg') }}" class="artisan-avatar" alt="Artisan">
-                                    <div class="rank-badge" style="background:#2B6CB0;">3</div>
-                                </div>
-                                <div>
-                                    <div class="artisan-name">Samuel Oak</div>
-                                    <div class="artisan-sub">Dubai Marina • Suit Specialist</div>
-                                </div>
-                            </div>
-                            <div>
-                                <div class="artisan-rev">$35.9k</div>
-                                <div style="font-size:9.5px; color:var(--text-muted); text-align:right;">REVENUE</div>
-                            </div>
-                        </div>
+                        @endforelse
                     </div>
-
-                    <button class="btn-view-leaderboard">View Leaderboard</button>
                 </div>
             </div>
 
-            <!-- Bottom Section (Revenue Trends & Target Achievement) -->
+            <!-- Bottom Section (Revenue Trends & Collections) -->
             <div class="bottom-grid-2col">
                 <div class="card-box">
                     <div class="card-box-header">
                         <div>
-                            <div class="card-box-title">Revenue Trends</div>
-                            <div style="font-size:11.5px; color:var(--text-muted);">Consolidated top 3 branch performance (6 months)</div>
-                        </div>
-
-                        <div style="display:flex; gap:12px; font-size:11px; font-weight:800;">
-                            <span style="color:#006A67;">• LONDON</span>
-                            <span style="color:#9F7AEA;">• DUBAI</span>
-                            <span style="color:#718096;">• NY</span>
+                            <div class="card-box-title">{{ __('Revenue Trends') }}</div>
+                            <div style="font-size:11.5px; color:var(--text-muted);">{{ __('Invoiced revenue, last 6 months') }}</div>
                         </div>
                     </div>
 
-                    <div class="chart-placeholder-box">
-                        📈 Revenue Trends Area Chart Visualisation
-                    </div>
+                    @foreach ($revenueTrend as $point)
+                        <div class="target-cluster-row">
+                            <div class="target-header">
+                                <span>{{ $point['label'] }}</span>
+                                <span>{{ priceFormat($point['value']) }}</span>
+                            </div>
+                            <div class="bar-bg"><div class="bar-fill" style="width:{{ round(($point['value'] / $maxTrend) * 100) }}%;"></div></div>
+                        </div>
+                    @endforeach
                 </div>
 
                 <div class="card-box">
-                    <div class="card-box-title" style="margin-bottom:6px;">Target Achievement</div>
-                    <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:16px;">Branch progress against quarterly targets</div>
-
-                    <div class="target-cluster-row">
-                        <div class="target-header">
-                            <span>Europe Cluster</span>
-                            <span>82% ($1.2M / $1.5M)</span>
-                        </div>
-                        <div class="bar-bg"><div class="bar-fill" style="width:82%;"></div></div>
-                    </div>
+                    <div class="card-box-title" style="margin-bottom:6px;">{{ __('Collections') }}</div>
+                    <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:16px;">{{ __('Payments received against invoiced revenue') }}</div>
 
                     <div class="target-cluster-row" style="margin-bottom:0;">
                         <div class="target-header">
-                            <span>Middle East Cluster</span>
-                            <span>91% ($910k / $1.0M)</span>
+                            <span>{{ __('Collected') }}</span>
+                            <span>{{ number_format($collectionRate, 1) }}% ({{ priceFormat($totalCollected) }} / {{ priceFormat($totalRevenue) }})</span>
                         </div>
-                        <div class="bar-bg"><div class="bar-fill" style="width:91%; background:#26A69A;"></div></div>
+                        <div class="bar-bg"><div class="bar-fill" style="width:{{ $collectionRate }}%; background:#26A69A;"></div></div>
                     </div>
                 </div>
             </div>

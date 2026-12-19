@@ -16,6 +16,28 @@ use Spatie\Permission\Models\Role;
 class UserController extends Controller
 {
 
+    /**
+     * Load a user that belongs to the current shop (super admin may load any user).
+     */
+    private function tenantUser($id)
+    {
+        $user = User::findOrFail($id);
+        if (\Auth::user()->type != 'super admin' && (int) $user->parent_id !== (int) parentId()) {
+            abort(404);
+        }
+        return $user;
+    }
+
+    /**
+     * A role the current shop is allowed to give to its staff: it must be one of the
+     * shop's own roles and never a platform role (super admin / owner / customer).
+     */
+    private function assignableRole($roleId)
+    {
+        $query = Role::where('parent_id', parentId())->whereNotIn('name', ['super admin', 'owner', 'customer']);
+        return !empty($roleId) ? $query->where('id', $roleId)->first() : $query->where('name', 'employee')->first();
+    }
+
     public function index()
     {
         if (\Auth::user()->can('manage user')) {
@@ -139,11 +161,7 @@ class UserController extends Controller
                         return redirect()->back()->with('error', __('Your employee limit is over, please upgrade your subscription.'));
                     }
                 }
-                if (!empty($request->role)) {
-                    $userRole = Role::findById($request->role);
-                } else {
-                    $userRole = Role::where('parent_id', parentId())->where('name', 'employee')->first();
-                }
+                $userRole = $this->assignableRole($request->role);
 
                 if (!$userRole) {
                     return redirect()->back()->with('error', __('Role not found.'));
@@ -214,9 +232,13 @@ class UserController extends Controller
         try {
             $id = decrypt($id);
         } catch (\Exception $e) {
-            $id = $id;
+            abort(404);
         }
-        $user = User::findOrFail($id);
+
+        if (!\Auth::user()->can('show user')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $user = $this->tenantUser($id);
 
         if (!\Auth::user()->can('show user')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
@@ -230,8 +252,11 @@ class UserController extends Controller
 
     public function edit($id)
     {
+        if (!\Auth::user()->can('edit user')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
         $id = decrypt($id);
-        $user = User::findOrFail($id);
+        $user = $this->tenantUser($id);
         if (\Auth::user()->type == 'manager' && $user->type != 'employee') {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
@@ -290,16 +315,15 @@ class UserController extends Controller
                     return redirect()->back()->with('error', $messages->first());
                 }
 
-                $user = User::findOrFail($id);
+                $user = $this->tenantUser($id);
                 if (\Auth::user()->type == 'manager' && $user->type != 'employee') {
                     return redirect()->back()->with('error', __('Permission Denied.'));
                 }
-
-                if (!empty($request->role)) {
-                    $userRole = Role::findById($request->role);
-                } else {
-                    $userRole = Role::where('parent_id', parentId())->where('name', 'employee')->first();
+                if ($user->type == 'owner') {
+                    return redirect()->back()->with('error', __('The shop owner account cannot be changed here.'));
                 }
+
+                $userRole = $this->assignableRole($request->role);
 
                 if (!$userRole) {
                     return redirect()->back()->with('error', __('Role not found.'));
@@ -334,7 +358,7 @@ class UserController extends Controller
 
         if (\Auth::user()->can('delete user')) {
             $id = decrypt($id);
-            $user = User::find($id);
+            $user = $this->tenantUser($id);
             if (\Auth::user()->type == 'manager' && $user->type != 'employee') {
                 return redirect()->back()->with('error', __('Permission Denied.'));
             }
@@ -366,7 +390,7 @@ class UserController extends Controller
     public function loggedHistoryShow($id)
     {
         if (\Auth::user()->can('manage logged history')) {
-            $histories = LoggedHistory::find($id);
+            $histories = LoggedHistory::where('parent_id', parentId())->findOrFail($id);
             return view('logged_history.show', compact('histories'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
@@ -376,7 +400,7 @@ class UserController extends Controller
     public function loggedHistoryDestroy($id)
     {
         if (\Auth::user()->can('delete logged history')) {
-            $histories = LoggedHistory::find($id);
+            $histories = LoggedHistory::where('parent_id', parentId())->findOrFail($id);
             $histories->delete();
             return redirect()->back()->with('success', 'Logged history succefully deleted.');
         } else {

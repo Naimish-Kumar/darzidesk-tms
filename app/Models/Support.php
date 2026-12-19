@@ -34,12 +34,12 @@ class Support extends Model
 
     public function createdUser()
     {
-        return $this->hasOne('App\Models\user', 'id', 'created_id');
+        return $this->hasOne('App\Models\User', 'id', 'created_id');
     }
 
     public function assignUser()
     {
-        return $this->hasOne('App\Models\user', 'id', 'assign_user');
+        return $this->hasOne('App\Models\User', 'id', 'assign_user');
     }
 
     public function reply()

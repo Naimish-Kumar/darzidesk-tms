@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\ShopRecords;
 use App\Http\Controllers\Controller;
 use App\Models\Expense;
 use App\Models\Invoice;
@@ -13,6 +14,8 @@ use Carbon\Carbon;
 
 class ReportController extends Controller
 {
+    use ShopRecords;
+
     public function getYearlyProfitLoss(Request $request)
     {
         $year = $request->input('year', now()->year);
@@ -104,7 +107,7 @@ class ReportController extends Controller
             return response()->json(['success' => false, 'message' => 'Permission denied'], 403);
         }
 
-        $query = Order::with('customer')->where('parent_id', parentId());
+        $query = Order::with(['customers', 'clothTypes'])->where('parent_id', parentId());
 
         if ($request->filled('responsible')) {
             $query->where('responsible', $request->responsible);
@@ -114,7 +117,7 @@ class ReportController extends Controller
         }
         if ($request->filled('start_date') && $request->filled('end_date')) {
             $query->whereDate('order_date', '>=', $request->start_date)
-                  ->whereDate('deadline_date', '<=', $request->end_date);
+                  ->whereDate('order_date', '<=', $request->end_date);
         }
 
         $orders = $query->orderBy('id', 'desc')->get();
@@ -126,15 +129,17 @@ class ReportController extends Controller
             return [
                 'id' => $o->id,
                 'order_id' => $o->order_id,
-                'customer_name' => $o->customer->name ?? 'Unknown',
+                'customer_name' => $o->customers->name ?? 'Unknown',
+                'cloth_type_name' => $o->clothTypes->title ?? '',
                 'order_date' => $o->order_date,
                 'deadline_date' => $o->deadline_date,
-                'total_amount' => $o->total_amount,
+                'total_amount' => $this->orderAmount($o),
                 'status' => $o->status,
+                'status_label' => Order::$status[$o->status] ?? ucfirst((string) $o->status),
             ];
         });
 
-        $totalAmount = $orders->sum('total_amount');
+        $totalAmount = round($data->sum('total_amount'), 2);
 
         return response()->json([
             'success' => true,
@@ -150,7 +155,7 @@ class ReportController extends Controller
             return response()->json(['success' => false, 'message' => 'Permission denied'], 403);
         }
 
-        $query = Invoice::with('customer')->where('parent_id', parentId())->whereIn('status', ['partial_paid', 'paid']);
+        $query = Invoice::with(['customers', 'items', 'payments'])->where('parent_id', parentId())->whereIn('status', ['partial_paid', 'paid']);
 
         if ($request->filled('customer_id')) {
             $query->where('customer_id', $request->customer_id);
@@ -169,10 +174,12 @@ class ReportController extends Controller
             return [
                 'id' => $inv->id,
                 'invoice_id' => $inv->invoice_id,
-                'customer_name' => $inv->customer->name ?? 'Unknown',
+                'customer_name' => $inv->customers->name ?? 'Unknown',
                 'invoice_date' => $inv->invoice_date,
                 'status' => $inv->status,
-                'amount' => $inv->getInvoiceTotalAmount(),
+                'amount' => round((float) $inv->getInvoiceTotalAmount(), 2),
+                'paid_amount' => round((float) $inv->getPaidAmount(), 2),
+                'due_amount' => round((float) $inv->getInvoiceDueAmount(), 2),
             ];
         });
 
@@ -236,20 +243,26 @@ class ReportController extends Controller
         $year = $request->input('year', now()->year);
         $type = $request->input('type', 'yearly');
 
-        $html = "<h2>DarziDesk Financial Report ({$year})</h2><p>Export Type: " . strtoupper($type) . "</p>";
+        $year = (int) $year;
+        $type = e(strtoupper((string) $type));
+
+        // DejaVu Sans ships with DomPDF and includes the rupee sign.
+        $html = "<html><head><meta charset='utf-8'><style>body{font-family:'DejaVu Sans',sans-serif;font-size:12px}</style></head><body>";
+        $html .= "<h2>DarziDesk Financial Report ({$year})</h2><p>Export Type: {$type}</p>";
         $html .= "<table border='1' cellpadding='8' cellspacing='0' style='width:100%; border-collapse:collapse;'>";
         $html .= "<tr style='background:#00796B; color:#fff;'><th>Period</th><th>Income</th><th>Expense</th><th>Net Profit</th></tr>";
 
         $reportData = $this->getYearlyProfitLoss($request)->getData(true)['data'] ?? [];
         foreach ($reportData['report'] ?? [] as $row) {
-            $html .= "<tr><td>{$row['month']}</td><td>₹{$row['income']}</td><td>₹{$row['expense']}</td><td>₹{$row['profit']}</td></tr>";
+            $html .= '<tr><td>' . e($row['month'] ?? '') . '</td><td>₹' . e($row['income'] ?? 0) . '</td><td>₹'
+                . e($row['expense'] ?? 0) . '</td><td>₹' . e($row['profit'] ?? 0) . '</td></tr>';
         }
-        $html .= "</table>";
+        $html .= "</table></body></html>";
 
-        return response($html, 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="financial_report_' . $year . '.pdf"',
-        ]);
+        // Render a real PDF (this used to send HTML labelled as application/pdf).
+        return \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)
+            ->setPaper('a4', 'portrait')
+            ->download('financial_report_' . $year . '.pdf');
     }
 
     public function exportCsv(Request $request)

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\ShopRecords;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use Illuminate\Http\Request;
@@ -12,6 +13,8 @@ use BaconQrCode\Writer;
 
 class QrCodeController extends Controller
 {
+    use ShopRecords;
+
     public function generateSvg($code)
     {
         try {
@@ -69,7 +72,7 @@ class QrCodeController extends Controller
                 'stage_name' => $order->productionStage->name ?? 'Cutting & Trimming',
                 'deadline' => $order->deadline_date ?? now()->addDays(7)->format('Y-m-d'),
                 'tracking_token' => $order->tracking_token ?? 'TRK-' . $order->id,
-                'total_amount' => (float) ($order->total_amount ?? 0),
+                'total_amount' => $this->orderAmount($order),
             ],
         ]);
     }

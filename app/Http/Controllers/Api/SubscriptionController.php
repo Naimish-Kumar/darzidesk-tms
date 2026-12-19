@@ -109,53 +109,6 @@ class SubscriptionController extends Controller
         ]);
     }
 
-    public function activateMock(Request $request, $id)
-    {
-        $user = Auth::user();
-        if ($user->type != 'owner') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Only owners can change subscription.'
-            ], 403);
-        }
-
-        $subscription = Subscription::find($id);
-        if (!$subscription) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Subscription plan not found.'
-            ], 404);
-        }
-
-        // Create transaction data
-        $txnData = [
-            'user_id' => $user->id,
-            'holder_name' => $user->name,
-            'subscription_id' => $subscription->id,
-            'amount' => $subscription->package_amount,
-            'subscription_transactions_id' => uniqid('', true),
-            'transaction_id' => 'mock_txn_' . uniqid(),
-            'status' => 'Success',
-            'payment_type' => 'Mock Upgrade',
-        ];
-
-        PackageTransaction::transactionData($txnData);
-
-        // Assign plan and update limits
-        $assignPlan = assignSubscription($subscription->id);
-
-        if ($assignPlan['is_success']) {
-            return response()->json([
-                'success' => true,
-                'message' => 'Subscription plan activated successfully.'
-            ]);
-        } else {
-            return response()->json([
-                'success' => false,
-                'message' => $assignPlan['error'] ?? 'Failed to activate plan.'
-            ], 400);
-        }
-    }
     public function getRazorpayConfig()
     {
         $user = Auth::user();
@@ -180,6 +133,8 @@ class SubscriptionController extends Controller
         $request->validate([
             'plan_id' => 'required|integer',
             'razorpay_payment_id' => 'required|string',
+            'razorpay_order_id' => 'nullable|string',
+            'razorpay_signature' => 'nullable|string',
         ]);
 
         $plan = Subscription::find($request->plan_id);
@@ -187,59 +142,67 @@ class SubscriptionController extends Controller
             return response()->json(['success' => false, 'message' => 'Subscription plan not found.'], 404);
         }
 
+        $paymentId = $request->razorpay_payment_id;
+        if (PackageTransaction::where('transaction_id', $paymentId)->exists()) {
+            return response()->json(['success' => false, 'message' => 'This payment has already been used.'], 409);
+        }
+
         $payment_setting = settingsById(1);
         $razorpay_key = $payment_setting['razorpay_key'] ?? '';
         $razorpay_secret = $payment_setting['razorpay_secret'] ?? '';
+        $currency = strtoupper($payment_setting['CURRENCY'] ?? 'INR');
+        $expectedAmount = (int) round($plan->package_amount * 100);
 
         try {
             $api = new \Razorpay\Api\Api($razorpay_key, $razorpay_secret);
-            $payment = $api->payment->fetch($request->razorpay_payment_id);
 
-            // In test mode, status might be authorized, in live usually captured if auto-capture is on
-            if ($payment->status == 'captured' || $payment->status == 'authorized') {
-                $price = $plan->package_amount;
-                $packageTransId = uniqid('', true);
-
-                $data = [];
-                $data['holder_name'] = $user->name;
-                $data['subscription_id'] = $plan->id;
-                $data['amount'] = $price;
-                $data['subscription_transactions_id'] = $packageTransId;
-                $data['payment_type'] = 'Razorpay';
-                
-                PackageTransaction::transactionData($data);
-                assignSubscription($plan->id);
-
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Subscription activated successfully.'
+            // When the payment was made against a server-created order, check Razorpay's signature too.
+            if ($request->filled('razorpay_order_id') || $request->filled('razorpay_signature')) {
+                $api->utility->verifyPaymentSignature([
+                    'razorpay_order_id' => (string) $request->razorpay_order_id,
+                    'razorpay_payment_id' => $paymentId,
+                    'razorpay_signature' => (string) $request->razorpay_signature,
                 ]);
-            } else {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Transaction was not captured successfully.'
-                ], 400);
             }
-        } catch (\Exception $e) {
-            // Fallback for dev mode / testing when Razorpay API credentials are not real
-            $price = $plan->package_amount;
-            $packageTransId = uniqid('', true);
 
-            $data = [];
-            $data['holder_name'] = $user->name;
-            $data['subscription_id'] = $plan->id;
-            $data['amount'] = $price;
-            $data['subscription_transactions_id'] = $packageTransId;
-            $data['payment_type'] = 'Razorpay';
-            
-            PackageTransaction::transactionData($data);
-            assignSubscription($plan->id);
+            $payment = $api->payment->fetch($paymentId);
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Subscription activated successfully (Dev/Test Mode).'
-            ]);
+            if ($request->filled('razorpay_order_id') && $payment->order_id !== $request->razorpay_order_id) {
+                return response()->json(['success' => false, 'message' => 'Payment does not belong to this order.'], 400);
+            }
+
+            if ((int) $payment->amount !== $expectedAmount || strtoupper($payment->currency) !== $currency) {
+                \Log::warning('Razorpay subscription amount mismatch', ['user' => $user->id, 'plan' => $plan->id, 'payment' => $paymentId]);
+                return response()->json(['success' => false, 'message' => 'Payment amount does not match the selected plan.'], 400);
+            }
+
+            if ($payment->status == 'authorized') {
+                $payment = $payment->capture(['amount' => $expectedAmount, 'currency' => $currency]);
+            }
+
+            if ($payment->status != 'captured') {
+                return response()->json(['success' => false, 'message' => 'Transaction was not captured successfully.'], 400);
+            }
+        } catch (\Throwable $e) {
+            \Log::error('Razorpay subscription verification failed: ' . $e->getMessage(), ['user' => $user->id, 'payment' => $paymentId]);
+            return response()->json(['success' => false, 'message' => 'We could not verify this payment. If you were charged, please contact support.'], 400);
         }
+
+        PackageTransaction::transactionData([
+            'user_id' => $user->id,
+            'holder_name' => $user->name,
+            'subscription_id' => $plan->id,
+            'amount' => $plan->package_amount,
+            'subscription_transactions_id' => uniqid('', true),
+            'transaction_id' => $paymentId,
+            'payment_type' => 'Razorpay',
+        ]);
+        assignSubscription($plan->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Subscription activated successfully.'
+        ]);
     }
 
     public function createRazorpayOrder(Request $request)
@@ -280,14 +243,11 @@ class SubscriptionController extends Controller
                 'razorpay_key' => $razorpay_key,
             ]);
         } catch (\Exception $e) {
-            // Fallback for dev mode
+            \Log::error('Razorpay order creation failed: ' . $e->getMessage());
             return response()->json([
-                'success' => true,
-                'order_id' => 'order_mock_' . uniqid(),
-                'amount' => $amountInPaise,
-                'currency' => $currency,
-                'razorpay_key' => $razorpay_key ?: 'rzp_test_mock_key',
-            ]);
+                'success' => false,
+                'message' => 'Could not start the payment. Please try again later.',
+            ], 502);
         }
     }
 
@@ -324,18 +284,57 @@ class SubscriptionController extends Controller
             return response()->json(['success' => false, 'message' => 'Subscription plan not found.'], 404);
         }
 
-        $price = $plan->package_amount;
-        $packageTransId = uniqid('', true);
+        $orderId = $request->paypal_order_id;
+        if (PackageTransaction::where('transaction_id', $orderId)->exists()) {
+            return response()->json(['success' => false, 'message' => 'This payment has already been used.'], 409);
+        }
 
-        $data = [];
-        $data['holder_name'] = $user->name;
-        $data['subscription_id'] = $plan->id;
-        $data['amount'] = $price;
-        $data['subscription_transactions_id'] = $packageTransId;
-        $data['payment_type'] = 'PayPal';
-        $data['transaction_id'] = $request->paypal_order_id;
-        
-        PackageTransaction::transactionData($data);
+        $paypalSetting = settingsById(1);
+        $mode = ($paypalSetting['paypal_mode'] ?? 'sandbox') === 'live' ? 'live' : 'sandbox';
+        $currency = strtoupper($paypalSetting['CURRENCY'] ?? 'USD');
+
+        try {
+            config([
+                "paypal.mode" => $mode,
+                "paypal.{$mode}.client_id" => $paypalSetting['paypal_client_id'] ?? '',
+                "paypal.{$mode}.client_secret" => $paypalSetting['paypal_secret_key'] ?? '',
+                'paypal.currency' => $currency,
+            ]);
+            $provider = new \Srmklive\PayPal\Services\PayPal;
+            $provider->setApiCredentials(config('paypal'));
+            $provider->getAccessToken();
+
+            $order = $provider->showOrderDetails($orderId);
+            if (($order['status'] ?? '') === 'APPROVED') {
+                $order = $provider->capturePaymentOrder($orderId);
+            }
+
+            $captured = $order['purchase_units'][0]['payments']['captures'][0]['amount']
+                ?? $order['purchase_units'][0]['amount']
+                ?? [];
+
+            $paid = ($order['status'] ?? '') === 'COMPLETED'
+                && (int) round(((float) ($captured['value'] ?? 0)) * 100) === (int) round($plan->package_amount * 100)
+                && strtoupper($captured['currency_code'] ?? '') === $currency;
+
+            if (!$paid) {
+                \Log::warning('PayPal subscription verification failed', ['user' => $user->id, 'plan' => $plan->id, 'order' => $orderId]);
+                return response()->json(['success' => false, 'message' => 'Payment could not be verified for the selected plan.'], 400);
+            }
+        } catch (\Throwable $e) {
+            \Log::error('PayPal subscription verification error: ' . $e->getMessage(), ['user' => $user->id, 'order' => $orderId]);
+            return response()->json(['success' => false, 'message' => 'We could not verify this payment. If you were charged, please contact support.'], 400);
+        }
+
+        PackageTransaction::transactionData([
+            'user_id' => $user->id,
+            'holder_name' => $user->name,
+            'subscription_id' => $plan->id,
+            'amount' => $plan->package_amount,
+            'subscription_transactions_id' => uniqid('', true),
+            'transaction_id' => $orderId,
+            'payment_type' => 'PayPal',
+        ]);
         assignSubscription($plan->id);
 
         return response()->json([

@@ -157,7 +157,7 @@
     @forelse($stages as $stage)
         @php
             $stageOrders = $orders->filter(function($o) use ($stage) {
-                return $o->status == $stage->slug || $o->production_stage_id == $stage->id;
+                return $o->production_stage_id == $stage->id;
             });
             $stageColor = $stage->color_code ?: '#00796B';
         @endphp
@@ -178,18 +178,18 @@
                     <div class="order-card" draggable="true" ondragstart="handleDragStart(event, {{ $order->id }})" id="order-card-{{ $order->id }}">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <span class="badge bg-light-primary text-primary fw-bold fs-8">#{{ $order->order_id ?? 'ORD-'.$order->id }}</span>
-                            @if(!empty($order->delivery_date))
+                            @if(!empty($order->deadline_date))
                                 <span class="badge bg-light-warning text-warning fs-8">
-                                    <i class="ti ti-clock me-1"></i>{{ $order->delivery_date }}
+                                    <i class="ti ti-clock me-1"></i>{{ dateFormat($order->deadline_date) }}
                                 </span>
                             @endif
                         </div>
 
                         <h6 class="fw-bold mb-1 text-dark text-truncate">{{ $order->customer ? $order->customer->name : 'Walk-in Client' }}</h6>
-                        <p class="text-muted small mb-3"><i class="ti ti-hanger me-1"></i>{{ $order->clothType ? $order->clothType->name : 'Bespoke Item' }}</p>
+                        <p class="text-muted small mb-3"><i class="ti ti-hanger me-1"></i>{{ $order->clothType ? $order->clothType->title : 'Bespoke Item' }}</p>
 
                         <div class="d-flex justify-content-between align-items-center pt-2 border-top">
-                            <span class="fw-bold text-teal fs-6">{{ priceFormat($order->total_amount ?? 0) }}</span>
+                            <span class="fw-bold text-teal fs-6">{{ __('Qty') }}: {{ $order->quantity ?? 1 }}</span>
                             <a href="{{ route('order.show', encrypt($order->id)) }}" class="btn btn-sm btn-outline-teal rounded-pill px-3 py-1 fs-8">
                                 {{ __('Details') }}
                             </a>

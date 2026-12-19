@@ -27,15 +27,26 @@ class SettingController extends Controller
         ]);
     }
 
+    /** Shop-level keys the app may change. Payment keys, SMTP, etc. are never writable here. */
+    private const WRITABLE_KEYS = [
+        'app_name', 'CURRENCY_SYMBOL', 'currency', 'company_name', 'company_email',
+        'company_phone', 'company_address', 'invoice_footer_title', 'invoice_footer_notes',
+    ];
+
     public function store(Request $request)
     {
-        $post = $request->except(['_token']);
+        if (!in_array($request->user()->type, ['owner', 'manager'], true)) {
+            return response()->json(['success' => false, 'message' => 'Only the shop owner or a manager can change settings.'], 403);
+        }
+
+        $post = $request->only(self::WRITABLE_KEYS);
         foreach ($post as $key => $value) {
             Setting::updateOrCreate(
                 ['name' => $key, 'parent_id' => parentId()],
                 ['value' => $value]
             );
         }
+        clearSettingsCache();
 
         return response()->json(['success' => true, 'message' => 'Settings updated successfully']);
     }

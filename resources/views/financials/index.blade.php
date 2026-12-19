@@ -35,7 +35,7 @@
     <div class="kpi-card">
         <div class="kpi-lbl">{{ __('TOTAL REVENUE GENERATED') }}</div>
         <div class="kpi-val text-success">{{ priceFormat($totalRevenue) }}</div>
-        <div style="font-size:11.5px; color:#64748B; margin-top:4px;">From bespoke orders</div>
+        <div style="font-size:11.5px; color:#64748B; margin-top:4px;">{{ __('Invoiced') }} &bull; {{ __('Collected') }}: {{ priceFormat($totalCollected) }}</div>
     </div>
     <div class="kpi-card">
         <div class="kpi-lbl">{{ __('OPERATIONAL EXPENSES') }}</div>
@@ -63,13 +63,16 @@
                 </tr>
             </thead>
             <tbody>
-                @forelse($orders->take(10) as $ord)
+                @forelse($invoices->take(10) as $inv)
+                    @php
+                        $invStatusClass = ['paid' => 'bg-success', 'partial_paid' => 'bg-warning', 'unpaid' => 'bg-danger'][$inv->status] ?? 'bg-secondary';
+                    @endphp
                     <tr>
-                        <td class="font-monospace fw-bold">#{{ $ord->order_id ?? 'ORD-'.$ord->id }}</td>
-                        <td class="fw-bold">{{ $ord->customer ? $ord->customer->name : 'Walk-in Client' }}</td>
-                        <td class="font-monospace fw-bold text-success">{{ priceFormat($ord->total_amount ?? 0) }}</td>
-                        <td><span class="badge bg-success">Received</span></td>
-                        <td class="text-muted font-monospace">{{ $ord->created_at ? $ord->created_at->format('M d, Y') : 'N/A' }}</td>
+                        <td class="font-monospace fw-bold">{{ invoicePrefix() . $inv->invoice_id }}</td>
+                        <td class="fw-bold">{{ $inv->customers ? $inv->customers->name : __('Walk-in Client') }}</td>
+                        <td class="font-monospace fw-bold text-success">{{ priceFormat($inv->getInvoiceTotalAmount()) }}</td>
+                        <td><span class="badge {{ $invStatusClass }}">{{ \App\Models\Invoice::$status[$inv->status] ?? ucfirst((string) $inv->status) }}</span></td>
+                        <td class="text-muted font-monospace">{{ !empty($inv->invoice_date) ? dateFormat($inv->invoice_date) : 'N/A' }}</td>
                     </tr>
                 @empty
                     <tr>

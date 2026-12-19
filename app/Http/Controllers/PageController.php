@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Contact;
 use App\Models\Page;
+use App\Models\User;
 use Illuminate\Http\Request;
 
 class PageController extends Controller
@@ -168,10 +170,50 @@ class PageController extends Controller
             return redirect()->back()->withErrors($validator)->withInput()->with('error', $validator->errors()->first());
         }
 
-        $email = htmlspecialchars($request->email);
         $ticketId = 'DEL-' . strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 8));
+        $superAdmin = User::where('type', 'super admin')->orderBy('id')->first();
+        $adminId = $superAdmin ? $superAdmin->id : 1;
 
-        return redirect()->back()->with('success', __("Account deletion request submitted successfully! Your Request Reference Ticket ID is: :ticketId. Details have been emailed to :email. Deletion will be completed within 30 days per statutory data retention rules.", ['ticketId' => $ticketId, 'email' => $email]));
+        $details = "Ticket: {$ticketId}\n"
+            . "Email: {$request->email}\n"
+            . "Phone: " . ($request->phone ?: '-') . "\n"
+            . "Account type: {$request->account_type}\n"
+            . "Requested at: " . now()->toDateTimeString() . "\n"
+            . "IP: " . $request->ip();
+
+        // Record the request in the platform admin's contact inbox so it can be actioned.
+        try {
+            Contact::create([
+                'name' => 'Account deletion request',
+                'email' => $request->email,
+                'contact_number' => $request->phone,
+                'subject' => 'Account deletion request ' . $ticketId,
+                'message' => $details,
+                'parent_id' => $adminId,
+            ]);
+        } catch (\Throwable $e) {
+            \Log::error('Account deletion request could not be stored: ' . $e->getMessage());
+            return redirect()->back()->withInput()->with('error', __('We could not record your request. Please try again or contact support.'));
+        }
+
+        // Notify the platform admin by email when SMTP is configured; failures don't lose the request.
+        try {
+            $smtp = \DB::table('settings')->where('type', 'smtp')->where('parent_id', $adminId)
+                ->pluck('value', 'name');
+            $adminEmail = settings()['company_email'] ?? ($superAdmin->email ?? null);
+            if (!empty($smtp['SERVER_HOST']) && !empty($smtp['FROM_EMAIL']) && !empty($adminEmail)) {
+                commonEmailSend($adminEmail, [
+                    'module' => 'account_deletion_request',
+                    'subject' => 'Account deletion request ' . $ticketId,
+                    'message' => nl2br(e($details)),
+                    'parent_id' => $adminId,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('Account deletion request email failed: ' . $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', __("Your account deletion request has been received. Reference ticket: :ticketId. Our team will verify the request with you at the email address you provided and complete the deletion within 30 days.", ['ticketId' => $ticketId]));
     }
 }
 

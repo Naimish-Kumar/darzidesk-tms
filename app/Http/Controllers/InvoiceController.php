@@ -74,7 +74,19 @@ class InvoiceController extends Controller
                 return redirect()->back()->with('error', $messages->first())->withInput();
             }
 
-            $orders = Order::where('customer_id', $request->customer_id)->whereNotIn('status', ['delivered', 'on_hold', 'cancelled'])->get();
+            $customer = User::where('parent_id', parentId())->where('type', 'customer')->find($request->customer_id);
+            if (!$customer) {
+                return redirect()->back()->with('error', __('Customer not found.'))->withInput();
+            }
+
+            // Only this customer's open orders that are not invoiced yet; when the form sends
+            // order_ids[], only those selected orders are invoiced.
+            $ordersQuery = $this->invoiceableOrdersQuery($customer->id);
+            $selectedOrderIds = array_filter((array) $request->input('order_ids', []), 'is_numeric');
+            if ($request->has('order_ids') || $request->has('order_selection')) {
+                $ordersQuery->whereIn('id', $selectedOrderIds ?: [0]);
+            }
+            $orders = $ordersQuery->get();
 
             if (!empty($orders) && count($orders) > 0) {
                 $invoice = new Invoice();
@@ -96,11 +108,11 @@ class InvoiceController extends Controller
                             $invoiceItem->quantity = $order->quantity;
                             $invoiceItem->amount = !empty($clothType) ? $clothType->amount : 0;
                             $invoiceItem->tax = !empty($clothType) ? $clothType->taxes : null;
-                            $invoiceItem->note = !empty($order) ? $order->note : null;
+                            $invoiceItem->note = !empty($order) ? $order->notes : null;
                             $invoiceItem->parent_id = parentId();
                             $invoiceItem->save();
 
-                            $order->status = 'delivered';
+                            // Link the order to its invoice; delivery status is set separately.
                             $order->invoice = $invoice->id;
                             $order->save();
                         }
@@ -246,7 +258,7 @@ class InvoiceController extends Controller
     {
         if (\Auth::user()->can('create invoice payment')) {
 
-            $invoice = Invoice::find($invoice_id);
+            $invoice = Invoice::findOrFail($invoice_id);
             $dueAmount = $invoice->getInvoiceDueAmount();
             $validator = \Validator::make(
                 $request->all(),
@@ -276,6 +288,7 @@ class InvoiceController extends Controller
             $payment->payment_date = $request->payment_date;
             $payment->notes = $request->notes;
             $payment->payment_status = 'Success';
+            $payment->parent_id = parentId();
 
             $payment->save();
             $invoice = Invoice::find($invoice_id);
@@ -293,11 +306,11 @@ class InvoiceController extends Controller
 
     public function invoicePaymentDestroy($invoice_id, $id)
     {
-        if (\Auth::user()->can('delete invoice payment')) {
-            $payment = InvoicePayment::find($id);
+        if (\Auth::user()->can('delete invoice payment') && \Auth::user()->type !== 'customer') {
+            $invoice = Invoice::findOrFail($invoice_id);
+            $payment = InvoicePayment::where('invoice_id', $invoice->id)->findOrFail($id);
             $payment->delete();
 
-            $invoice = Invoice::find($invoice_id);
             if ($invoice->getInvoiceDueAmount() <= 0) {
                 $status = 'paid';
             } elseif ($invoice->getInvoiceDueAmount() == $invoice->getInvoiceSubTotalAmount()) {
@@ -336,8 +349,10 @@ class InvoiceController extends Controller
                 return redirect()->back()->with('error', $messages->first());
             }
 
+            $invoice = Invoice::findOrFail($id); // only this shop's invoices
+
             $invoiceItem = new InvoiceItem();
-            $invoiceItem->invoice_id = $id;
+            $invoiceItem->invoice_id = $invoice->id;
             $invoiceItem->cloth_type_id = $request->cloth_type_id;
             $invoiceItem->quantity = $request->quantity;
             $invoiceItem->amount = $request->amount;
@@ -362,10 +377,10 @@ class InvoiceController extends Controller
 
     public function invoiceItemDestroy($invoiceId, $id)
     {
-        if (\Auth::user()->can('delete invoice item')) {
-            InvoiceItem::where('id', $id)->delete();
+        if (\Auth::user()->can('delete invoice item') && \Auth::user()->type !== 'customer') {
+            $invoice = Invoice::findOrFail($invoiceId);
+            InvoiceItem::where('invoice_id', $invoice->id)->where('id', $id)->delete();
 
-            $invoice = Invoice::find($invoiceId);
             if ($invoice->getInvoiceDueAmount() <= 0) {
                 $status = 'paid';
             } elseif ($invoice->getInvoiceDueAmount() == $invoice->getInvoiceSubTotalAmount()) {
@@ -386,13 +401,24 @@ class InvoiceController extends Controller
         return json_encode($itemDetails);
     }
 
+    /**
+     * Orders of a customer (in the current shop, via ParentScope) that can still be invoiced.
+     */
+    private function invoiceableOrdersQuery($customerId)
+    {
+        return Order::where('customer_id', $customerId)
+            ->whereNotIn('status', ['delivered', 'on_hold', 'cancelled'])
+            ->where(function ($q) {
+                $q->whereNull('invoice')->orWhere('invoice', 0);
+            });
+    }
+
     public function byCustomer(Request $request)
     {
-        return Order::where('customer_id', $request->customer_id)
-            ->whereNotIn('status', ['delivered', 'on_hold', 'cancelled'])
+        return $this->invoiceableOrdersQuery($request->customer_id)
             ->get()
             ->mapWithKeys(function ($order) {
-                return [$order->id => orderPrefix() . $order->id];
+                return [$order->id => orderPrefix() . $order->order_id];
             });
     }
     public function banktransferPayment(Request $request, $id)
@@ -434,15 +460,22 @@ class InvoiceController extends Controller
 
     public function invoicePaymentStatus(Request $request, $id, $status)
     {
-        $order = InvoicePayment::find($id);
-        $invoice = Invoice::find($order->invoice_id);
+        // Approving a bank transfer is a shop action: never the paying customer.
+        if (!\Auth::user()->can('manage invoice payment') || \Auth::user()->type === 'customer') {
+            return redirect()->back()->with('error', __('Permission Denied!'));
+        }
+        $order = InvoicePayment::findOrFail($id);
+        $invoice = Invoice::findOrFail($order->invoice_id); // scoped to this shop
+        if (strtolower((string) $order->payment_status) !== 'pending') {
+            return redirect()->back()->with('error', __('This payment has already been processed.'));
+        }
         if ($status == 'accept') {
+            $order->payment_status = 'Success';
+            $order->save();
             $due = $invoice->getInvoiceDueAmount();
             $total = $invoice->getInvoiceTotalAmount();
             $status = $due <= 0 ? 'paid' : ($due == $total ? 'unpaid' : 'partial_paid');
             Invoice::statusChange($invoice->id, $status);
-            $order->payment_status = 'Success';
-            $order->save();
         } else {
             $order->payment_status = 'Reject';
             $order->save();
@@ -461,14 +494,17 @@ class InvoiceController extends Controller
         $settings = $this->paymentSettings();
         $id = decrypt($ids);
         $invoice = Invoice::find($id);
-        $amount = $request->amount;
+        $amount = round((float) $request->amount, 2);
+        if ($invoice && $amount <= 0) {
+            return redirect()->back()->with('error', __('Amount must be greater than 0.'));
+        }
         if ($invoice) {
             try {
                 $transactionID = uniqid('', true);
                 Stripe::setApiKey($settings['STRIPE_SECRET']);
                 $data = Charge::create(
                     [
-                        "amount" => 100 * $amount,
+                        "amount" => (int) round(((float) $amount) * 100),
                         "currency" => $settings['CURRENCY'],
                         "source" => $request->stripeToken,
                         "description" => " Invoice - " . invoicePrefix() . $invoice->id,
@@ -492,7 +528,8 @@ class InvoiceController extends Controller
                         $payment['invoice_id'] = $invoice->id;
                         $payment['transaction_id'] = $transactionID;
                         $payment['payment_type'] = 'Stripe';
-                        $payment['amount'] = $amount;
+                        // Record what Stripe actually charged (smallest currency unit).
+                        $payment['amount'] = round(((int) $data['amount']) / 100, 2);
                         $payment['notes'] = $request->notes;
                         $payment['payment_status'] = 'Success';
                         $payment['receipt'] = '';
@@ -519,27 +556,60 @@ class InvoiceController extends Controller
         }
     }
 
+    /**
+     * Load the shop's PayPal credentials into the paypal config (used by both create and capture).
+     */
+    private function configurePaypal(array $paypalSetting)
+    {
+        $mode = ($paypalSetting['paypal_mode'] ?? '') == 'live' ? 'live' : 'sandbox';
+        config([
+            'paypal.' . $mode . '.client_id' => $paypalSetting['paypal_client_id'] ?? '',
+            'paypal.' . $mode . '.client_secret' => $paypalSetting['paypal_secret_key'] ?? '',
+            'paypal.mode' => $mode,
+            'paypal.currency' => $paypalSetting['CURRENCY'] ?? '',
+        ]);
+    }
+
+    /**
+     * A gateway reference may only ever be recorded once.
+     */
+    private function transactionAlreadyRecorded($reference)
+    {
+        return empty($reference) || InvoicePayment::where('transaction_id', (string) $reference)->exists();
+    }
+
+    private function refreshInvoiceStatus(Invoice $invoice)
+    {
+        $invoice = Invoice::with(['items', 'payments'])->find($invoice->id);
+        $due = $invoice->getInvoiceDueAmount();
+        $total = $invoice->getInvoiceTotalAmount();
+        $status = $due <= 0 ? 'paid' : ($due == $total ? 'unpaid' : 'partial_paid');
+        Invoice::statusChange($invoice->id, $status);
+    }
+
+    private function redirectToInvoice($invoice, $type, $message)
+    {
+        if ($invoice) {
+            return redirect()->route('invoice.show', Crypt::encrypt($invoice->id))->with($type, $message);
+        }
+        return redirect()->route('invoice.index')->with($type, $message);
+    }
+
     /* Store Invoice Payment Paypal */
     public function invoicePaypal(Request $request, $id)
     {
         $invoiceId = decrypt($id);
-        $paypalSetting = $this->paymentSettings();
-
-        if ($paypalSetting['paypal_mode'] == 'live') {
-            config([
-                'paypal.live.client_id' => isset($paypalSetting['paypal_client_id']) ? $paypalSetting['paypal_client_id'] : '',
-                'paypal.live.client_secret' => isset($paypalSetting['paypal_secret_key']) ? $paypalSetting['paypal_secret_key'] : '',
-                'paypal.mode' => isset($paypalSetting['paypal_mode']) ? $paypalSetting['paypal_mode'] : '',
-                'paypal.currency' => isset($paypalSetting['CURRENCY']) ? $paypalSetting['CURRENCY'] : '',
-            ]);
-        } else {
-            config([
-                'paypal.sandbox.client_id' => isset($paypalSetting['paypal_client_id']) ? $paypalSetting['paypal_client_id'] : '',
-                'paypal.sandbox.client_secret' => isset($paypalSetting['paypal_secret_key']) ? $paypalSetting['paypal_secret_key'] : '',
-                'paypal.mode' => isset($paypalSetting['paypal_mode']) ? $paypalSetting['paypal_mode'] : '',
-                'paypal.currency' => isset($paypalSetting['CURRENCY']) ? $paypalSetting['CURRENCY'] : '',
-            ]);
+        $invoice = Invoice::find($invoiceId);
+        if (!$invoice) {
+            return redirect()->back()->with('error', __('Invoice not found.'));
         }
+        $amount = round((float) $request->amount, 2);
+        if ($amount <= 0) {
+            return redirect()->back()->with('error', __('Amount must be greater than 0.'));
+        }
+
+        $paypalSetting = $this->paymentSettings();
+        $this->configurePaypal($paypalSetting);
 
         $provider = new PayPal;
         $provider->setApiCredentials(config('paypal'));
@@ -549,14 +619,14 @@ class InvoiceController extends Controller
         $response = $provider->createOrder([
             "intent" => "CAPTURE",
             "application_context" => [
-                "return_url" => route('invoice.paypal.status', [$invoiceId, 'success'], ['amount' => $request->amount]),
-                "cancel_url" => route('invoice.paypal.status', [$invoiceId, 'cancel'], ['amount' => $request->amount]),
+                "return_url" => route('invoice.paypal.status', [$invoiceId, 'success', 'amount' => $amount]),
+                "cancel_url" => route('invoice.paypal.status', [$invoiceId, 'cancel', 'amount' => $amount]),
             ],
             "purchase_units" => [
                 0 => [
                     "amount" => [
-                        "currency_code" => isset($paypalSetting['CURRENCY']) ? $paypalSetting['CURRENCY'] : '',
-                        "value" => $request->amount
+                        "currency_code" => $paypalSetting['CURRENCY'] ?? '',
+                        "value" => number_format($amount, 2, '.', ''),
                     ]
                 ]
             ]
@@ -580,38 +650,58 @@ class InvoiceController extends Controller
 
     public function invoicePaypalStatus(Request $request, $invoiceId, $status)
     {
-        if ($status == 'success') {
-            $provider = new PayPal();
-            $provider->setApiCredentials(config('paypal'));
-            $provider->getAccessToken();
-            $transactionID = uniqid('', true);
-            $invoice = Invoice::find($invoiceId);
-            $response = $provider->capturePaymentOrder($request['token']);
-            if (isset($response['status']) && $response['status'] == 'COMPLETED') {
-
-                $payment['invoice_id'] = $invoiceId;
-                $payment['transaction_id'] = $transactionID;
-                $payment['payment_type'] = 'Paypal';
-                $payment['amount'] = $request->amount;
-                $payment['notes'] = $request->notes;
-                $payment['payment_status'] = 'Success';
-                $payment['receipt'] = '';
-                InvoicePayment::addPayment($payment);
-                $due = $invoice->getInvoiceDueAmount();
-                $total = $invoice->getInvoiceTotalAmount();
-                $status = $due <= 0 ? 'paid' : ($due == $total ? 'unpaid' : 'partial_paid');
-                Invoice::statusChange($invoice->id, $status);
-                return redirect()->back()->with('success', __('Invoice payment successfully completed.'));
-            } else {
-                return redirect()
-                    ->back()
-                    ->with('error', $response['message'] ?? __('Something went wrong.'));
-            }
-        } else {
-            return redirect()
-                ->back()
-                ->with('error', __('Transaction has been failed.'));
+        $invoice = Invoice::find($invoiceId);
+        if (!$invoice) {
+            return redirect()->route('invoice.index')->with('error', __('Invoice not found.'));
         }
+        if ($status != 'success') {
+            return $this->redirectToInvoice($invoice, 'error', __('Transaction has been failed.'));
+        }
+
+        $paypalSetting = $this->paymentSettings();
+        $this->configurePaypal($paypalSetting);
+
+        $provider = new PayPal();
+        $provider->setApiCredentials(config('paypal'));
+        $provider->getAccessToken();
+
+        $orderToken = (string) $request->get('token');
+        if ($this->transactionAlreadyRecorded($orderToken)) {
+            return $this->redirectToInvoice($invoice, 'error', __('This payment has already been recorded.'));
+        }
+
+        $response = $provider->capturePaymentOrder($orderToken);
+        if (!isset($response['status']) || $response['status'] != 'COMPLETED') {
+            return $this->redirectToInvoice($invoice, 'error', $response['message'] ?? __('Something went wrong.'));
+        }
+
+        // Use the amount PayPal actually captured, never the query string.
+        $capture = $response['purchase_units'][0]['payments']['captures'][0] ?? null;
+        $capturedAmount = isset($capture['amount']['value']) ? round((float) $capture['amount']['value'], 2) : 0;
+        $capturedCurrency = $capture['amount']['currency_code'] ?? '';
+        $captureId = $capture['id'] ?? $orderToken;
+
+        if ($capturedAmount <= 0 || ($capture['status'] ?? 'COMPLETED') !== 'COMPLETED') {
+            return $this->redirectToInvoice($invoice, 'error', __('Payment was not captured.'));
+        }
+        if (!empty($paypalSetting['CURRENCY']) && strtoupper($capturedCurrency) !== strtoupper($paypalSetting['CURRENCY'])) {
+            return $this->redirectToInvoice($invoice, 'error', __('Payment currency mismatch.'));
+        }
+        if ($this->transactionAlreadyRecorded($captureId)) {
+            return $this->redirectToInvoice($invoice, 'error', __('This payment has already been recorded.'));
+        }
+
+        $payment['invoice_id'] = $invoice->id;
+        $payment['transaction_id'] = $orderToken;
+        $payment['payment_type'] = 'Paypal';
+        $payment['amount'] = $capturedAmount;
+        $payment['notes'] = 'PayPal capture ' . $captureId;
+        $payment['payment_status'] = 'Success';
+        $payment['receipt'] = '';
+        InvoicePayment::addPayment($payment);
+        $this->refreshInvoiceStatus($invoice);
+
+        return $this->redirectToInvoice($invoice, 'success', __('Invoice payment successfully completed.'));
     }
 
     /* Store Invoice Payment Flutterwave */
@@ -621,50 +711,61 @@ class InvoiceController extends Controller
         $invoice = Invoice::find($invoiceID);
         $paymentSetting = $this->paymentSettings();
 
-        if ($invoice) {
-            try {
-                $detail = [
-                    'txref' => $pay_id,
-                    'SECKEY' => $paymentSetting['flutterwave_secret_key'],
-                ];
-                $url = "https://api.ravepay.co/flwv3-pug/getpaidx/api/v2/verify";
-                $headersData = ['Content-Type' => 'application/json'];
-                $bodyData = \Unirest\Request\Body::json($detail);
-                $responseData = \Unirest\Request::post($url, $headersData, $bodyData);
+        if (!$invoice) {
+            return redirect()->route('invoice.index')->with('error', __('Invoice not found.'));
+        }
 
-                if (!empty($responseData)) {
-                    $responseData = json_decode($responseData->raw_body, true);
-                }
+        if ($this->transactionAlreadyRecorded($pay_id)) {
+            return $this->redirectToInvoice($invoice, 'error', __('This payment has already been recorded.'));
+        }
 
-                if (isset($responseData['status']) && $responseData['status'] == 'success') {
-                    $amountPaid = $responseData['data']['amount'];
-                    $expectedAmount = $request->query('amount'); // Get amount from request
+        try {
+            $detail = [
+                'txref' => $pay_id,
+                'SECKEY' => $paymentSetting['flutterwave_secret_key'] ?? '',
+            ];
+            $url = "https://api.ravepay.co/flwv3-pug/getpaidx/api/v2/verify";
+            $headersData = ['Content-Type' => 'application/json'];
+            $bodyData = \Unirest\Request\Body::json($detail);
+            $responseData = \Unirest\Request::post($url, $headersData, $bodyData);
 
-                    if ($amountPaid < $expectedAmount) {
-                        return redirect()->back()->with('error', __('Payment amount mismatch! Expected: ') . $expectedAmount);
-                    }
-
-                    $invoiceTransId = uniqid('', true);
-
-                    $payment['invoice_id'] = $invoice->id;
-                    $payment['transaction_id'] = $invoiceTransId;
-                    $payment['payment_type'] = 'Flutterwave';
-                    $payment['amount'] = $amountPaid;
-                    $payment['notes'] = $request->notes;
-                    $payment['payment_status'] = 'Success';
-                    $payment['receipt'] = '';
-                    InvoicePayment::addPayment($payment);
-                    $due = $invoice->getInvoiceDueAmount();
-                    $total = $invoice->getInvoiceTotalAmount();
-                    $status = $due <= 0 ? 'paid' : ($due == $total ? 'unpaid' : 'partial_paid');
-                    Invoice::statusChange($invoice->id, $status);
-                    return redirect()->back()->with('success', __('Invoice payment successfully completed.'));
-                } else {
-                    return redirect()->back()->with('error', __('Transaction failed!'));
-                }
-            } catch (\Exception $e) {
-                return redirect()->back()->with('error', $e->getMessage());
+            if (!empty($responseData)) {
+                $responseData = json_decode($responseData->raw_body, true);
             }
+
+            $data = $responseData['data'] ?? [];
+            $verified = isset($responseData['status']) && $responseData['status'] == 'success'
+                && strtolower((string) ($data['status'] ?? '')) === 'successful'
+                && in_array((string) ($data['chargecode'] ?? '00'), ['00', '0'], true)
+                && (string) ($data['txref'] ?? $pay_id) === (string) $pay_id;
+
+            if (!$verified) {
+                return $this->redirectToInvoice($invoice, 'error', __('Transaction failed!'));
+            }
+
+            // Amount and currency come from Flutterwave's verification, not from the browser.
+            $amountPaid = round((float) ($data['amount'] ?? 0), 2);
+            $currency = strtoupper((string) ($data['currency'] ?? ''));
+            if ($amountPaid <= 0) {
+                return $this->redirectToInvoice($invoice, 'error', __('Transaction failed!'));
+            }
+            if (!empty($paymentSetting['CURRENCY']) && $currency !== strtoupper($paymentSetting['CURRENCY'])) {
+                return $this->redirectToInvoice($invoice, 'error', __('Payment currency mismatch.'));
+            }
+
+            $payment['invoice_id'] = $invoice->id;
+            $payment['transaction_id'] = $pay_id;
+            $payment['payment_type'] = 'Flutterwave';
+            $payment['amount'] = $amountPaid;
+            $payment['notes'] = $request->notes;
+            $payment['payment_status'] = 'Success';
+            $payment['receipt'] = '';
+            InvoicePayment::addPayment($payment);
+            $this->refreshInvoiceStatus($invoice);
+            return $this->redirectToInvoice($invoice, 'success', __('Invoice payment successfully completed.'));
+        } catch (\Exception $e) {
+            \Log::warning('Flutterwave invoice verification failed: ' . $e->getMessage());
+            return $this->redirectToInvoice($invoice, 'error', __('Something went wrong while verifying the payment.'));
         }
     }
 
@@ -702,14 +803,20 @@ class InvoiceController extends Controller
 
     public function invoicePaystackStatus(Request $request, $pay_id, $invoice_id_encrypted)
     {
+        $invoice = null;
         try {
             $invoice = Invoice::find(Crypt::decrypt($invoice_id_encrypted));
             if (!$invoice) {
-                return redirect()->back()->with('error', __('Invoice not found.'));
+                return redirect()->route('invoice.index')->with('error', __('Invoice not found.'));
             }
 
-            $secretKey = $this->paymentSettings()['paystack_secret_key'] ?? '';
-            $verifyUrl = "https://api.paystack.co/transaction/verify/$pay_id";
+            if ($this->transactionAlreadyRecorded($pay_id)) {
+                return $this->redirectToInvoice($invoice, 'error', __('This payment has already been recorded.'));
+            }
+
+            $paymentSetting = $this->paymentSettings();
+            $secretKey = $paymentSetting['paystack_secret_key'] ?? '';
+            $verifyUrl = "https://api.paystack.co/transaction/verify/" . rawurlencode($pay_id);
 
             $ch = curl_init();
             curl_setopt_array($ch, [
@@ -720,26 +827,37 @@ class InvoiceController extends Controller
             $response = curl_exec($ch);
             curl_close($ch);
             $result = $response ? json_decode($response, true) : [];
+            $data = $result['data'] ?? [];
 
-            if (!($result['status'] ?? false) || ($result['data']['status'] !== 'success')) {
-                return redirect()->back()->with('error', __('Transaction failed or cancelled.'));
+            if (!($result['status'] ?? false) || ($data['status'] ?? '') !== 'success'
+                || (string) ($data['reference'] ?? '') !== (string) $pay_id) {
+                return $this->redirectToInvoice($invoice, 'error', __('Transaction failed or cancelled.'));
+            }
+
+            // Amount (kobo/paise) and currency come from Paystack's verification.
+            $amountPaid = round(((int) ($data['amount'] ?? 0)) / 100, 2);
+            $currency = strtoupper((string) ($data['currency'] ?? ''));
+            $expectedCurrency = strtoupper((string) ($paymentSetting['CURRENCY'] ?? 'INR'));
+            if ($amountPaid <= 0) {
+                return $this->redirectToInvoice($invoice, 'error', __('Transaction failed or cancelled.'));
+            }
+            if ($currency !== $expectedCurrency) {
+                return $this->redirectToInvoice($invoice, 'error', __('Payment currency mismatch.'));
             }
 
             $payment['invoice_id'] = $invoice->id;
-            $payment['transaction_id'] = uniqid('', true);
+            $payment['transaction_id'] = $pay_id;
             $payment['payment_type'] = 'Paystack';
-            $payment['amount'] = $result['data']['amount'] / 100;
+            $payment['amount'] = $amountPaid;
             $payment['notes'] = $request->notes;
             $payment['payment_status'] = 'Success';
             $payment['receipt'] = '';
             InvoicePayment::addPayment($payment);
-            $due = $invoice->getInvoiceDueAmount();
-            $total = $invoice->getInvoiceTotalAmount();
-            $status = $due <= 0 ? 'paid' : ($due == $total ? 'unpaid' : 'partial_paid');
-            Invoice::statusChange($invoice->id, $status);
-            return redirect()->back()->with('success', __('Invoice payment successfully completed.'));
+            $this->refreshInvoiceStatus($invoice);
+            return $this->redirectToInvoice($invoice, 'success', __('Invoice payment successfully completed.'));
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', __('Something went wrong while verifying the payment.'));
+            \Log::warning('Paystack invoice verification failed: ' . $e->getMessage());
+            return $this->redirectToInvoice($invoice, 'error', __('Something went wrong while verifying the payment.'));
         }
     }
 }

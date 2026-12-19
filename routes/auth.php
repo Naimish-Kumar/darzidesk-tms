@@ -28,9 +28,11 @@ Route::middleware('guest')->group(function () {
                 ->name('verify.otp');
 
     Route::post('verify-otp', [RegisteredUserController::class, 'verifyOtp'])
+                ->middleware('throttle:10,1')
                 ->name('verify.otp.submit');
 
     Route::post('resend-otp', [RegisteredUserController::class, 'resendOtp'])
+                ->middleware('throttle:3,1')
                 ->name('resend.otp');
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])

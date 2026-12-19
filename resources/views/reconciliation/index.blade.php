@@ -232,238 +232,193 @@
         <!-- Top Header -->
         <header class="top-header">
             <div class="header-title-flex">
-                <h3>Register Reconciliation</h3>
-                <div class="date-select-btn">
+                <h3>{{ __('Register Reconciliation') }}</h3>
+                <form method="GET" action="{{ route('reconciliation.index') }}" class="date-select-btn" style="gap:6px;">
                     <span class="material-symbols-outlined" style="font-size:16px;">calendar_today</span>
-                    Today, Oct 24 ▾
-                </div>
-            </div>
-
-            <div style="display:flex; align-items:center; gap:14px;">
-                <button class="btn-sync-data">
-                    <span class="material-symbols-outlined" style="font-size:16px;">sync</span>
-                    SYNC DATA
-                </button>
-                <span class="material-symbols-outlined" style="font-size:20px; color:var(--text-muted); cursor:pointer;">notifications</span>
-                <img src="{{ asset('assets/images/onboarding_tailor.jpg') }}" style="width:32px; height:32px; border-radius:50%; object-fit:cover;" alt="Avatar">
+                    <input type="date" name="date" value="{{ $date }}" max="{{ date('Y-m-d') }}" onchange="this.form.submit()"
+                        style="border:none; background:transparent; font-family:inherit; font-weight:700; font-size:12px;">
+                </form>
             </div>
         </header>
 
+        @php
+            $fmt = function ($v) { return '₹ ' . number_format((float) $v, 2); };
+            $splitTotal = max(0.01, $cashSales + $cardSales + $upiSales + $creditSales);
+            $segments = [
+                ['label' => __('Cash Payments'), 'value' => $cashSales, 'color' => '#006A67'],
+                ['label' => __('Card / Online Gateway'), 'value' => $cardSales, 'color' => '#4299E1'],
+                ['label' => __('UPI / QR Scan'), 'value' => $upiSales, 'color' => '#9F7AEA'],
+                ['label' => __('Bank / Cheque / Other'), 'value' => $creditSales, 'color' => '#ECC94B'],
+            ];
+            $offset = 0;
+        @endphp
+
         <!-- Content Area -->
         <main class="content-area">
+            @if (session('success'))
+                <div style="background:#E6FFFA; color:#006A67; padding:10px 14px; border-radius:8px; font-weight:700; font-size:13px; margin-bottom:16px;">{{ session('success') }}</div>
+            @endif
+            @if ($errors->any())
+                <div style="background:#FEE2E2; color:#E53E3E; padding:10px 14px; border-radius:8px; font-weight:700; font-size:13px; margin-bottom:16px;">{{ $errors->first() }}</div>
+            @endif
+            @if ($reconciliation)
+                <div style="background:#F7FAFC; border:1px solid #E2E8F0; padding:10px 14px; border-radius:8px; font-size:13px; margin-bottom:16px;">
+                    {{ __('Register already closed for this date') }}:
+                    <strong>{{ strtoupper($reconciliation->status) }}</strong>
+                    ({{ __('counted') }} {{ $fmt($reconciliation->actual_cash) }}, {{ __('discrepancy') }} {{ $fmt($reconciliation->discrepancy) }}).
+                    {{ __('Submitting again updates it.') }}
+                </div>
+            @endif
+
             <!-- 4 Top Stat Cards -->
             <div class="top-cards-grid">
                 <div class="recon-card">
-                    <div class="recon-lbl">Expected Cash</div>
-                    <div class="recon-val">₹ 42,850.00</div>
-                    <div class="recon-sub">Based on POS records</div>
+                    <div class="recon-lbl">{{ __('Expected Cash') }}</div>
+                    <div class="recon-val">{{ $fmt($expectedCash) }}</div>
+                    <div class="recon-sub">{{ __('Cash payments recorded') }}</div>
                 </div>
 
                 <div class="recon-card selected">
-                    <div class="recon-lbl" style="color:var(--primary-teal);">Actual Cash Count</div>
-                    <div class="recon-val" style="color:var(--primary-teal);">₹ 42,850.0</div>
-                    <div class="recon-sub" style="color:var(--primary-teal);">Matched with drawer</div>
+                    <div class="recon-lbl" style="color:var(--primary-teal);">{{ __('Actual Cash Count') }}</div>
+                    <div class="recon-val" style="color:var(--primary-teal);">{{ $fmt($actualCash) }}</div>
+                    <div class="recon-sub" style="color:var(--primary-teal);">{{ __('Enter the drawer count below') }}</div>
                 </div>
 
                 <div class="recon-card">
-                    <div class="recon-lbl">Net Sales (All Methods)</div>
-                    <div class="recon-val">₹ 1,58,420.00</div>
-                    <div class="recon-sub" style="color:#10B981;">↗ +12.5% vs yesterday</div>
+                    <div class="recon-lbl">{{ __('Net Sales (All Methods)') }}</div>
+                    <div class="recon-val">{{ $fmt($netSales) }}</div>
+                    <div class="recon-sub">{{ $payments->count() }} {{ __('payments') }}</div>
                 </div>
 
                 <div class="recon-card">
-                    <div class="recon-lbl">Discrepancy</div>
-                    <div class="recon-val">₹ 0.00</div>
-                    <div class="recon-sub" style="color:#10B981; font-weight:800;">✓ REGISTER BALANCED</div>
+                    <div class="recon-lbl">{{ __('Discrepancy') }}</div>
+                    <div class="recon-val">{{ $fmt($discrepancy) }}</div>
+                    @if ($discrepancy == 0)
+                        <div class="recon-sub" style="color:#10B981; font-weight:800;">✓ {{ __('REGISTER BALANCED') }}</div>
+                    @else
+                        <div class="recon-sub" style="color:#E53E3E; font-weight:800;">{{ __('CHECK DRAWER') }}</div>
+                    @endif
                 </div>
             </div>
 
-            <!-- Middle Split 2 Columns -->
+            <!-- Payment Method Split -->
             <div class="grid-2col">
-                <!-- Payment Method Split -->
                 <div class="card-box">
                     <div class="card-box-title">
-                        <span>Payment Method Split</span>
-                        <span class="material-symbols-outlined" style="color:var(--text-muted); cursor:pointer;">more_vert</span>
+                        <span>{{ __('Payment Method Split') }}</span>
                     </div>
 
                     <div class="donut-flex">
                         <div style="position:relative; width:130px; height:130px;">
                             <svg class="donut-chart-svg" viewBox="0 0 36 36">
                                 <path stroke="#E2E8F0" stroke-width="4.5" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                                <path stroke="#006A67" stroke-width="4.5" stroke-dasharray="35, 100" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                                <path stroke="#4299E1" stroke-width="4.5" stroke-dasharray="45, 100" stroke-dashoffset="-35" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                                <path stroke="#9F7AEA" stroke-width="4.5" stroke-dasharray="15, 100" stroke-dashoffset="-80" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                @if ($netSales > 0)
+                                    @foreach ($segments as $seg)
+                                        @php $pct = round(($seg['value'] / $splitTotal) * 100, 2); @endphp
+                                        @if ($pct > 0)
+                                            <path stroke="{{ $seg['color'] }}" stroke-width="4.5" stroke-dasharray="{{ $pct }}, 100" stroke-dashoffset="-{{ $offset }}" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                        @endif
+                                        @php $offset += $pct; @endphp
+                                    @endforeach
+                                @endif
                             </svg>
                             <div class="donut-center-text">
-                                <div style="font-size:9px; color:var(--text-muted); font-weight:800;">TOTAL</div>
-                                <div style="font-size:13px; font-weight:800; font-family:var(--font-code);">1.58L</div>
+                                <div style="font-size:9px; color:var(--text-muted); font-weight:800;">{{ __('TOTAL') }}</div>
+                                <div style="font-size:12px; font-weight:800; font-family:var(--font-code);">{{ number_format($netSales, 0) }}</div>
                             </div>
                         </div>
 
                         <div class="donut-legend">
-                            <div class="legend-row">
-                                <span><span class="leg-dot" style="background:#006A67;"></span> Cash Payments</span>
-                                <strong style="font-family:var(--font-code);">₹ 42,850</strong>
-                            </div>
-                            <div class="legend-row">
-                                <span><span class="leg-dot" style="background:#4299E1;"></span> Card (POS Terminal)</span>
-                                <strong style="font-family:var(--font-code);">₹ 85,200</strong>
-                            </div>
-                            <div class="legend-row">
-                                <span><span class="leg-dot" style="background:#9F7AEA;"></span> UPI / QR Scan</span>
-                                <strong style="font-family:var(--font-code);">₹ 24,370</strong>
-                            </div>
-                            <div class="legend-row">
-                                <span><span class="leg-dot" style="background:#ECC94B;"></span> Store Credits</span>
-                                <strong style="font-family:var(--font-code);">₹ 6,000</strong>
-                            </div>
+                            @foreach ($segments as $seg)
+                                <div class="legend-row">
+                                    <span><span class="leg-dot" style="background:{{ $seg['color'] }};"></span> {{ $seg['label'] }}</span>
+                                    <strong style="font-family:var(--font-code);">{{ $fmt($seg['value']) }}</strong>
+                                </div>
+                            @endforeach
                         </div>
                     </div>
                 </div>
 
-                <!-- Today's Adjustments -->
                 <div class="card-box">
                     <div class="card-box-title">
-                        <span>Today's Adjustments</span>
+                        <span>{{ __('Notes') }}</span>
                     </div>
-
-                    <table class="adj-table">
-                        <thead>
-                            <tr>
-                                <th>TYPE</th>
-                                <th>COUNT</th>
-                                <th style="text-align:right;">VALUE</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td>Refunds Processed</td>
-                                <td>02</td>
-                                <td style="text-align:right; font-family:var(--font-code); color:#E53E3E; font-weight:800;">-₹ 1,200.00</td>
-                            </tr>
-                            <tr>
-                                <td>Applied Discounts</td>
-                                <td>12</td>
-                                <td style="text-align:right; font-family:var(--font-code); color:#E53E3E; font-weight:800;">-₹ 5,850.00</td>
-                            </tr>
-                            <tr>
-                                <td>Voided Tickets</td>
-                                <td>01</td>
-                                <td style="text-align:right; font-family:var(--font-code); font-weight:700;">₹ 0.00</td>
-                            </tr>
-                            <tr>
-                                <td>Manual Overrides</td>
-                                <td>00</td>
-                                <td style="text-align:right; font-family:var(--font-code); font-weight:700;">₹ 0.00</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                    <div style="font-size:12.5px; color:var(--text-muted); line-height:1.6;">
+                        {{ __('Figures include only received invoice payments dated') }} {{ dateFormat($date) }}.
+                        {{ __('Pending bank transfers and rejected payments are excluded. Expected cash and net sales are recalculated when you submit.') }}
+                    </div>
                 </div>
             </div>
 
-            <!-- Audit Trail: Recent Transactions -->
+            <!-- Audit Trail -->
             <div class="audit-trail-card">
                 <div class="audit-header">
-                    <h4>Audit Trail: Recent Transactions</h4>
-                    <div class="btn-filter-export">
-                        <button class="btn-sm-outline">⚙ Filter</button>
-                        <button class="btn-sm-outline">📥 Export PDF</button>
-                    </div>
+                    <h4>{{ __('Audit Trail: Payments on this date') }}</h4>
                 </div>
 
                 <table class="audit-table">
                     <thead>
                         <tr>
-                            <th>TIME</th>
-                            <th>TRANSACTION ID</th>
-                            <th>CUSTOMER</th>
-                            <th>METHOD</th>
-                            <th>AMOUNT</th>
-                            <th>STATUS</th>
+                            <th>{{ __('TIME') }}</th>
+                            <th>{{ __('INVOICE') }}</th>
+                            <th>{{ __('CUSTOMER') }}</th>
+                            <th>{{ __('METHOD') }}</th>
+                            <th>{{ __('AMOUNT') }}</th>
+                            <th>{{ __('STATUS') }}</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr>
-                            <td>05:42 PM</td>
-                            <td><a href="#" class="txn-id-link">#TXN-88421</a></td>
-                            <td>Aditya Vikram Singh</td>
-                            <td>💵 Cash</td>
-                            <td style="font-family:var(--font-code); font-weight:800;">₹ 14,500.00</td>
-                            <td><span class="status-badge-success">SUCCESS</span></td>
-                        </tr>
-
-                        <tr>
-                            <td>04:15 PM</td>
-                            <td><a href="#" class="txn-id-link">#TXN-88419</a></td>
-                            <td>Meera K. Iyer</td>
-                            <td>💳 Visa • 4201</td>
-                            <td style="font-family:var(--font-code); font-weight:800;">₹ 28,900.00</td>
-                            <td><span class="status-badge-success">SUCCESS</span></td>
-                        </tr>
-
-                        <tr>
-                            <td>03:30 PM</td>
-                            <td><a href="#" class="txn-id-link">#TXN-88418</a></td>
-                            <td>Rohan Deshmukh</td>
-                            <td>📱 UPI (GPay)</td>
-                            <td style="font-family:var(--font-code); font-weight:800;">₹ 4,200.00</td>
-                            <td><span class="status-badge-success">SUCCESS</span></td>
-                        </tr>
-
-                        <tr>
-                            <td>02:50 PM</td>
-                            <td><a href="#" class="txn-id-link">#TXN-88417</a></td>
-                            <td>Zoya Fazal</td>
-                            <td>💵 Cash</td>
-                            <td style="font-family:var(--font-code); font-weight:800;">₹ 12,100.00</td>
-                            <td><span class="status-badge-refunded">REFUNDED</span></td>
-                        </tr>
+                        @forelse ($payments as $payment)
+                            <tr>
+                                <td>{{ $payment->created_at ? $payment->created_at->format('h:i A') : '-' }}</td>
+                                <td>{{ $payment->Invoice ? invoicePrefix() . $payment->Invoice->invoice_id : '-' }}</td>
+                                <td>{{ ($payment->Invoice && $payment->Invoice->customers) ? $payment->Invoice->customers->name : '-' }}</td>
+                                <td>{{ $payment->payment_type ?: '-' }}</td>
+                                <td style="font-family:var(--font-code); font-weight:800;">{{ $fmt($payment->amount) }}</td>
+                                <td><span class="status-badge-success">{{ strtoupper($payment->payment_status ?: 'SUCCESS') }}</span></td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="6" style="text-align:center; color:var(--text-muted); padding:20px 0;">{{ __('No payments recorded for this date.') }}</td>
+                            </tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>
 
             <!-- Close Register Section -->
             <div class="close-register-box">
-                <div class="close-reg-title">Close Register</div>
-                <div class="close-reg-sub">Review all figures carefully. Once finalized, the register will be locked and an end-of-day report will be generated for the administrator.</div>
+                <div class="close-reg-title">{{ __('Close Register') }}</div>
+                <div class="close-reg-sub">{{ __('Count the cash drawer and enter the amount. The discrepancy against recorded cash payments is saved with the audit trail.') }}</div>
 
                 <form action="{{ route('reconciliation.store') }}" method="POST">
                     @csrf
-                    <input type="hidden" name="reconciliation_date" value="{{ $date ?? date('Y-m-d') }}">
-                    <input type="hidden" name="expected_cash" value="{{ $expectedCash ?? 42850.00 }}">
-                    <input type="hidden" name="actual_cash" value="{{ $actualCash ?? 42850.00 }}">
-                    <input type="hidden" name="net_sales" value="{{ $netSales ?? 158420.00 }}">
+                    <input type="hidden" name="reconciliation_date" value="{{ $date }}">
 
                     <div class="close-reg-grid">
                         <div>
-                            <div style="font-size:10px; font-weight:800; letter-spacing:0.8px; color:var(--text-muted); uppercase; margin-bottom:6px;">CLOSING NOTES (OPTIONAL)</div>
-                            <textarea name="closing_notes" class="notes-textarea" placeholder="Enter any notes about cash handling, missing receipts, or significant adjustments..."></textarea>
+                            <div style="font-size:10px; font-weight:800; letter-spacing:0.8px; color:var(--text-muted); margin-bottom:6px;">{{ __('ACTUAL CASH COUNTED') }}</div>
+                            <input type="number" name="actual_cash" step="0.01" min="0" required value="{{ number_format($actualCash, 2, '.', '') }}"
+                                class="notes-textarea" style="min-height:auto; height:42px; margin-bottom:12px;">
+                            <div style="font-size:10px; font-weight:800; letter-spacing:0.8px; color:var(--text-muted); margin-bottom:6px;">{{ __('CLOSING NOTES (OPTIONAL)') }}</div>
+                            <textarea name="closing_notes" class="notes-textarea" placeholder="{{ __('Enter any notes about cash handling, missing receipts, or significant adjustments...') }}">{{ old('closing_notes', $reconciliation->closing_notes ?? '') }}</textarea>
                         </div>
 
                         <div>
                             <div class="settlement-summary-box">
                                 <div class="settle-row">
-                                    <span style="color:var(--text-muted);">Final Cash On Hand</span>
-                                    <span style="font-weight:700;">₹ {{ number_format($actualCash ?? 42850.00, 2) }}</span>
+                                    <span style="color:var(--text-muted);">{{ __('Expected Cash') }}</span>
+                                    <span style="font-weight:700;">{{ $fmt($expectedCash) }}</span>
                                 </div>
                                 <div class="settle-row">
-                                    <span style="color:var(--text-muted);">Total Receipts</span>
-                                    <span style="font-weight:700;">₹ {{ number_format($netSales ?? 158420.00, 2) }}</span>
-                                </div>
-
-                                <div class="net-settle-line">
-                                    <span style="font-size:12px; font-weight:800;">Net Settlement</span>
-                                    <span class="net-settle-val">₹ {{ number_format(($netSales ?? 158420) - 1200, 2) }}</span>
+                                    <span style="color:var(--text-muted);">{{ __('Total Receipts') }}</span>
+                                    <span style="font-weight:700;">{{ $fmt($netSales) }}</span>
                                 </div>
                             </div>
 
                             <button type="submit" class="btn-finalize-submit">
-                                ✓ Finalize & Submit
+                                ✓ {{ __('Finalize & Submit') }}
                             </button>
-                            <div style="text-align:center;">
-                                <a href="#" style="font-size:12px; font-weight:700; color:var(--text-muted); text-decoration:none;">Save Draft & Exit</a>
-                            </div>
                         </div>
                     </div>
                 </form>

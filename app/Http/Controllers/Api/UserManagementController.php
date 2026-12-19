@@ -38,9 +38,11 @@ class UserManagementController extends Controller
         $roles = $rolesQuery->orderBy('id', 'desc')
             ->get()
             ->map(function ($role) {
-                $userCount = User::where('role_id', $role->id)->orWhereHas('roles', function($q) use ($role) {
-                    $q->where('id', $role->id);
-                })->count();
+                // Roles are Spatie roles: count users through model_has_roles (users has no role_id column).
+                $userCount = \DB::table('model_has_roles')
+                    ->where('role_id', $role->id)
+                    ->where('model_type', User::class)
+                    ->count();
 
                 return [
                     'id' => $role->id,

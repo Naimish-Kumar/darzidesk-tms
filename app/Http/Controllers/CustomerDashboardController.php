@@ -186,10 +186,10 @@ class CustomerDashboardController extends Controller
         $user->address = $request->address;
 
         if ($request->hasFile('profile')) {
-            $filenameWithExt = $request->file('profile')->getClientOriginalName();
-            $filename = pathinfo($filenameWithExt, PATHINFO_FILENAME);
-            $extension = $request->file('profile')->getClientOriginalExtension();
-            $fileNameToStore = $filename . '_' . time() . '.' . $extension;
+            $fileNameToStore = safeUploadName($request->file('profile'), ['jpg', 'jpeg', 'png', 'gif']);
+            if (!$fileNameToStore) {
+                return redirect()->back()->with('error', __('Please upload a JPG, PNG or GIF image.'));
+            }
 
             $dir = storage_path('upload/profile/');
             if (!file_exists($dir)) {
