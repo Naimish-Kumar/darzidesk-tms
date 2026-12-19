@@ -11,6 +11,7 @@ class Measurement extends Model
 {
     use HasFactory;
     use ParentIdTrait;
+    use \App\Traits\HasMedia;
 
     protected $fillable=[
         'measurement_id',

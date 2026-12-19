@@ -129,6 +129,8 @@ class InvoiceController extends Controller
                         'notes' => $payment->notes,
                     ];
                 }),
+                // Wave2B: GST breakdown (registered=false for shops without a GSTIN).
+                'gst' => \App\Services\GstCalculator::summary($invoice),
             ],
             'currency_symbol' => $currency_symbol,
         ]);
@@ -136,11 +138,12 @@ class InvoiceController extends Controller
 
     public function receipt($id)
     {
-        $invoice = Invoice::where('id', $id)->first();
+        // Explicit shop filter on top of the global scope.
+        $invoice = Invoice::where('id', $id)->where('parent_id', parentId())->first();
         if (!$invoice) abort(404);
         
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('api.receipt', compact('invoice'));
-        return $pdf->download('Receipt-' . $invoice->invoice_id . '.pdf');
+        // Same document as GET /invoices/{id}/pdf (App\Services\ShopDocuments), kept as a download.
+        return \App\Services\ShopDocuments::invoicePdf($invoice)->download('Receipt-' . $invoice->invoice_id . '.pdf');
     }
     public function store(Request $request)
     {
@@ -279,6 +282,11 @@ class InvoiceController extends Controller
         $invoice = Invoice::find($id);
         if (!$invoice) {
             return response()->json(['success' => false, 'message' => 'Invoice not found'], 404);
+        }
+
+        // Cloth types carry the shop scope: another shop's id is not found (0 = free-text line).
+        if ((int) $request->cloth_type_id !== 0 && !\App\Models\ClothType::find($request->cloth_type_id)) {
+            return response()->json(['success' => false, 'message' => 'Cloth type not found'], 422);
         }
 
         $invoiceItem = new \App\Models\InvoiceItem();

@@ -217,9 +217,11 @@ class ProductionController extends Controller
         if ($this->onlyOwnTasks(Auth::user()) && $assignment->worker_id != Auth::id()) {
             return response()->json(['success' => false, 'message' => 'Assignment not found'], 404);
         }
+        $oldStatus = $assignment->status;
         $assignment->status = $request->status;
         $assignment->completed_at = $request->status === 'completed' ? now() : null;
         $assignment->save();
+        \App\Services\WorkerTaskService::syncEarningAfterStatusChange($assignment, $oldStatus);
 
         return response()->json(['success' => true, 'message' => 'Status updated']);
     }

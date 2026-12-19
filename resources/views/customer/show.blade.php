@@ -87,6 +87,7 @@
                 @endforelse
             </div>
         </div>
+        @include('media._gallery', ['mediaType' => 'customer', 'mediaItem' => $customer])
     </div>
 </div>
 @endsection

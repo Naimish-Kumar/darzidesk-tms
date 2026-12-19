@@ -60,6 +60,10 @@
                                 {{ Form::text('city', null, ['class' => 'form-control', 'placeholder' => __('Enter city'), 'required' => 'required']) }}
                             </div>
                             <div class="form-group col-md-6">
+                                {{ Form::label('gstin', __('Customer GSTIN (optional)'), ['class' => 'form-label']) }}
+                                {{ Form::text('gstin', null, ['class' => 'form-control text-uppercase', 'placeholder' => __('e.g. 29ABCDE1234F1Z5'), 'maxlength' => 15]) }}
+                            </div>
+                            <div class="form-group col-md-6">
                                 {{ Form::label('body_shape', __('Anatomical Body Shape'), ['class' => 'form-label']) }}
                                 {{ Form::select('body_shape', [
                                     'Standard' => 'Standard Build',

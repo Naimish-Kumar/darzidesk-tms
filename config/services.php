@@ -49,6 +49,19 @@ return [
         'verify_token' => env('WHATSAPP_VERIFY_TOKEN'),
         // Meta App Secret, used to check the X-Hub-Signature-256 header of webhook POSTs.
         'app_secret' => env('WHATSAPP_APP_SECRET'),
+        // Outgoing auto-send (App\Services\WhatsAppSender): none (default, never sends), log, cloud, twilio.
+        'driver' => env('WHATSAPP_DRIVER', 'none'),
+        // WhatsApp Cloud API (Meta): permanent access token + the sender's phone number ID.
+        'token' => env('WHATSAPP_TOKEN'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'graph_version' => env('WHATSAPP_GRAPH_VERSION', 'v19.0'),
+    ],
+
+    // Twilio WhatsApp sender (WHATSAPP_DRIVER=twilio). Per-shop Twilio SMS keeps using the shop settings.
+    'twilio' => [
+        'sid' => env('TWILIO_SID'),
+        'token' => env('TWILIO_AUTH_TOKEN'),
+        'whatsapp_from' => env('TWILIO_WHATSAPP_FROM'),
     ],
 
     'msg91' => [

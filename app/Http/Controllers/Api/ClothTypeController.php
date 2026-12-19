@@ -18,6 +18,7 @@ class ClothTypeController extends Controller
             'title' => 'required',
             'gender' => 'required',
             'amount' => 'required',
+            'hsn_sac' => ['nullable', 'regex:/^\d{4,8}$/'],
         ]);
 
         $clothType = new ClothType();
@@ -27,6 +28,9 @@ class ClothTypeController extends Controller
         $clothType->amount = $request->amount;
         $clothType->taxes = !empty($request->taxes) ? implode(',', (array)$request->taxes) : null;
         $clothType->note = $request->note ?? null;
+        if ($request->exists('hsn_sac')) {
+            $clothType->hsn_sac = $request->filled('hsn_sac') ? preg_replace('/\D/', '', (string) $request->hsn_sac) : null;
+        }
         $clothType->save();
 
         if ($request->has('measurements') && is_array($request->measurements)) {
@@ -82,6 +86,7 @@ class ClothTypeController extends Controller
             'title' => 'required',
             'gender' => 'required',
             'amount' => 'required',
+            'hsn_sac' => ['nullable', 'regex:/^\d{4,8}$/'],
         ]);
 
         $clothType->title = $request->title;
@@ -89,6 +94,9 @@ class ClothTypeController extends Controller
         $clothType->amount = $request->amount;
         $clothType->taxes = !empty($request->taxes) ? implode(',', (array)$request->taxes) : null;
         $clothType->note = $request->note ?? null;
+        if ($request->exists('hsn_sac')) {
+            $clothType->hsn_sac = $request->filled('hsn_sac') ? preg_replace('/\D/', '', (string) $request->hsn_sac) : null;
+        }
         $clothType->save();
 
         if ($request->has('measurements') && is_array($request->measurements)) {

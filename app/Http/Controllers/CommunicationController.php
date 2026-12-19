@@ -8,12 +8,35 @@ use Illuminate\Http\Request;
 
 class CommunicationController extends Controller
 {
+    public function __construct()
+    {
+        // Messaging is for the shop owner and managers only (same rule as the API /whatsapp/* routes).
+        $this->middleware(function ($request, $next) {
+            $user = \Auth::user();
+            if (!$user || $user->type === 'customer'
+                || !\App\Http\Middleware\EnsureApiPermission::allows($user, ['type=manager'])) {
+                if ($request->expectsJson()) {
+                    return \App\Http\Middleware\EnsureApiPermission::forbidden(__('Permission Denied.'));
+                }
+                return redirect()->route('dashboard')->with('error', __('Permission Denied.'));
+            }
+            return $next($request);
+        });
+    }
+
     /**
      * Display communication dashboard.
      */
     public function index()
     {
-        $notifications = Notification::latest()->paginate(10);
+        // This shop's in-app notifications only (never other shops' rows or email templates).
+        $notifications = Notification::where('parent_id', parentId())
+            ->whereNull('short_code')
+            ->where(function ($q) {
+                $q->whereNull('module')->orWhereNotIn('module', Notification::templateModules());
+            })
+            ->latest()
+            ->paginate(10);
         return view('communication.index', compact('notifications'));
     }
 
@@ -67,17 +90,35 @@ class CommunicationController extends Controller
     {
         $validated = $request->validate([
             'order_id' => 'required',
-            'channel' => 'required|string',
-            'message' => 'required|string',
+            'channel' => 'required|string|max:30',
+            'message' => 'required|string|max:1000',
+            'test' => 'nullable|boolean',
         ]);
 
-        // Log notification record in DB
-        Notification::create([
-            'user_id' => auth()->id() ?? 1,
-            'title' => 'Customer Alert Dispatched (' . ucfirst($validated['channel']) . ')',
-            'message' => $validated['message'],
-            'is_read' => 0,
-        ]);
+        $shopId = (int) parentId();
+        $channel = ucfirst($validated['channel']);
+
+        if ($request->boolean('test')) {
+            // "Send Test Message": goes to the sender's own inbox.
+            $recipientId = (int) auth()->id();
+        } else {
+            // order_id is the order's record id or its shop order number; only this shop's orders.
+            $order = Order::where('parent_id', $shopId)->where('id', $validated['order_id'])->first()
+                ?? Order::where('parent_id', $shopId)->where('order_id', $validated['order_id'])->first();
+            if (!$order || empty($order->customer_id)) {
+                return redirect()->back()->with('error', __('Order not found.'));
+            }
+            $recipientId = (int) $order->customer_id;
+        }
+
+        // In-app notification in the recipient's inbox (+ FCM push when they have a device token).
+        \App\Http\Controllers\Api\NotificationController::createNotification(
+            $recipientId,
+            'customer_alert',
+            'Customer Alert (' . $channel . ')',
+            $validated['message'],
+            $shopId
+        );
 
         return redirect()->back()->with('success', 'Customer alert notification dispatched successfully via ' . strtoupper($validated['channel']));
     }

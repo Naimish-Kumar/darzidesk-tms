@@ -62,11 +62,15 @@ class CustomerController extends Controller
                 $messages = $validator->getMessageBag();
                 return redirect()->back()->with('error', $messages->first());
             }
+            if ($request->filled('gstin') && !\App\Services\GstCalculator::isValidGstin($request->gstin)) {
+                return redirect()->back()->with('error', __('The GSTIN is not valid (check the format and the last check digit).'))->withInput();
+            }
             $ids = parentId();
             $authUser = User::find($ids);
             $totalCustomer = $authUser->totalCustomer();
             $subscription = Subscription::find($authUser->subscription);
-            if ($totalCustomer >= $subscription->customer_limit && $subscription->customer_limit != 0) {
+            // No plan assigned: no limit, same as the API plan.limit middleware.
+            if ($subscription && $subscription->customer_limit != 0 && $totalCustomer >= $subscription->customer_limit) {
                 return redirect()->back()->with('error', __('Your customer limit is over, please upgrade your subscription.'));
             }
             $userRole = Role::where('parent_id', parentId())->where('name', 'customer')->first();
@@ -75,11 +79,13 @@ class CustomerController extends Controller
             $user->email = $request->email;
             $user->password = \Hash::make($request->password);
             $user->phone_number = $request->phone_number;
-            $user->type = $userRole->name;
+            $user->type = 'customer';
             $user->parent_id = parentId();
             $user->email_verified_at = now();
             $user->save();
-            $user->assignRole($userRole);
+            if ($userRole) {
+                $user->assignRole($userRole);
+            }
 
             if (!empty($user)) {
                 $customer = new Customer();
@@ -90,6 +96,8 @@ class CustomerController extends Controller
                 $customer->notes = $request->notes;
                 $customer->body_shape = $request->body_shape;
                 $customer->posture_notes = $request->posture_notes;
+                $customer->gstin = \App\Services\GstCalculator::isValidGstin($request->gstin) ? \App\Services\GstCalculator::normalizeGstin($request->gstin) : null;
+                $customer->state_code = \App\Services\GstCalculator::stateFromGstin($customer->gstin);
 
                 if ($request->hasFile('fitting_photo')) {
                     $fileName = safeUploadName($request->file('fitting_photo'), ['jpg', 'jpeg', 'png', 'webp']);
@@ -103,11 +111,11 @@ class CustomerController extends Controller
                 $customer->save();
             }
             $measurementDetail = [];
-            foreach ($request->type as $index => $type) {
+            foreach ((array) $request->type as $index => $type) {
                 $measurementDetail[] = [
                     'type' => $type,
-                    'measurement' => $request->measurement[$index],
-                    'unit' => $request->unit[$index],
+                    'measurement' => $request->measurement[$index] ?? '',
+                    'unit' => $request->unit[$index] ?? '',
                 ];
             }
             $measurement = new Measurement();
@@ -156,7 +164,9 @@ class CustomerController extends Controller
 
             $module = 'measurement_create';
             $notification = Notification::where('parent_id', parentId())->where('module', $module)->first();
-            $notification->measurement = $measurementDetails;
+            if (!empty($notification)) {
+                $notification->measurement = $measurementDetails;
+            }
             $setting = settings();
             $errorMessage = '';
 
@@ -189,7 +199,9 @@ class CustomerController extends Controller
 
             $module = 'measurement_assign';
             $notification = Notification::where('parent_id', parentId())->where('module', $module)->first();
-            $notification->measurement = $measurementDetails;
+            if (!empty($notification)) {
+                $notification->measurement = $measurementDetails;
+            }
             $setting = settings();
             $errorMessage = '';
 
@@ -276,6 +288,9 @@ class CustomerController extends Controller
                 $messages = $validator->getMessageBag();
                 return redirect()->back()->with('error', $messages->first());
             }
+            if ($request->filled('gstin') && !\App\Services\GstCalculator::isValidGstin($request->gstin)) {
+                return redirect()->back()->with('error', __('The GSTIN is not valid (check the format and the last check digit).'))->withInput();
+            }
 
             $user = $this->shopCustomer($id);
             $user->name = $request->name;
@@ -290,6 +305,10 @@ class CustomerController extends Controller
                 $customer->city = $request->city;
                 $customer->address = $request->address;
                 $customer->notes = $request->notes;
+                if ($request->exists('gstin')) {
+                    $customer->gstin = \App\Services\GstCalculator::isValidGstin($request->gstin) ? \App\Services\GstCalculator::normalizeGstin($request->gstin) : null;
+                    $customer->state_code = \App\Services\GstCalculator::stateFromGstin($customer->gstin) ?? $customer->state_code;
+                }
                 $customer->save();
             }
             return redirect()->back()->with('success', __('Customer successfully updated.'));

@@ -399,6 +399,7 @@
                         @csrf
                         <input type="hidden" name="order_id" value="88294">
                         <input type="hidden" name="channel" value="whatsapp">
+                        <input type="hidden" name="test" value="1">
                         <input type="hidden" name="message" value="Fitting appointment reminder for Alex Thompson tomorrow at 2:00 PM">
 
                         <button type="submit" class="test-msg-link" style="border:none; cursor:pointer; background:none; text-decoration:underline;">▷ Send Test Message</button>

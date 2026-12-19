@@ -1020,8 +1020,21 @@ if (!function_exists('MessageReplace')) {
             }
 
 
+            // The template body is shop-authored HTML and is printed raw by the email view, so the
+            // substituted values (customer names, notes, ...) are HTML-escaped. The measurement
+            // details keep their <br> line breaks. Subject and SMS are plain text.
+            $htmlReplace = [];
+            foreach (array_values($search) as $i => $placeholder) {
+                $value = (string) ($replace[$i] ?? '');
+                $escaped = e($value);
+                if ($placeholder === '{measurement_details}') {
+                    $escaped = preg_replace('/&lt;br\s*\/?&gt;/i', '<br>', $escaped);
+                }
+                $htmlReplace[] = $escaped;
+            }
+
             $return['subject'] = str_replace($search, $replace, $notification->subject);
-            $return['message'] = str_replace($search, $replace, $notification->message);
+            $return['message'] = str_replace($search, $htmlReplace, $notification->message);
             $return['sms_message'] = str_replace($search, $replace, $notification->sms_message);
         }
 

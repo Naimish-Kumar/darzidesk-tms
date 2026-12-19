@@ -286,6 +286,9 @@
                                         <img src="{{ asset(Storage::url('upload/logo/')) . '/' . (isset($admin_logo) && !empty($admin_logo) ? $admin_logo : 'logo.png') }}"
                                             class="img-fluid brand-logo" alt="images" />
                                     </div>
+                                    @if (\App\Services\GstCalculator::isTaxInvoice($invoice))
+                                        <h5 class="mb-1">{{ __('Tax Invoice') }}</h5>
+                                    @endif
                                     <p class="mb-0">{{ $invoice ? invoicePrefix() . $invoice->invoice_id : '' }}</p>
                                 </div>
                                 <div class="col-sm-6 text-sm-end">
@@ -422,24 +425,33 @@
                             </div>
                         </div>
 
+                        {{-- Wave2B: GST tax invoice details (renders nothing for non-GST shops) --}}
+                        <div class="col-12">
+                            @include('invoice.partials.gst_summary', ['invoice' => $invoice])
+                        </div>
+
                         <div class="card-body p-3">
                             <div class="rounded p-3 bg-light-secondary">
                                 <div class="row align-items-center justify-content-between">
                                     <div class="col-md-5 text-center text-md-start mb-3 mb-md-0">
                                         @if($invoice->getInvoiceDueAmount() > 0)
                                             @php
-                                                $dueAmt = $invoice->getInvoiceDueAmount();
-                                                $shopName = getSettingsValByName('company_name') ?: 'DarziDesk Tailors';
-                                                $upiId = getSettingsValByName('upi_id') ?: 'darzidesk@upi';
-                                                $upiUrl = "upi://pay?pa={$upiId}&pn=" . urlencode($shopName) . "&am={$dueAmt}&cu=INR";
-                                                $qrApiUrl = \App\Support\Qr::dataUri($upiUrl, 140); // generated locally, payment details never leave the server
+                                                // Wave2B: the shop's own UPI ID (payment settings); no QR when none is configured.
+                                                $upiPay = \App\Services\UpiPayment::forInvoice($invoice, 140); // QR generated locally
                                             @endphp
-                                            <div class="d-inline-block border rounded p-2 bg-white text-center shadow-sm">
-                                                <img src="{{ $qrApiUrl }}" alt="UPI QR Code" class="img-fluid mb-1" style="width:120px; height:120px;">
-                                                <small class="d-block fw-bold text-dark" style="font-size: 11px;">
-                                                    <i class="ti ti-qrcode me-1 text-success"></i>Scan to Pay via UPI / GPay
-                                                </small>
-                                            </div>
+                                            @if ($upiPay)
+                                                <div class="d-inline-block border rounded p-2 bg-white text-center shadow-sm">
+                                                    <img src="{{ $upiPay['qr_svg_data_uri'] }}" alt="UPI QR Code" class="img-fluid mb-1" style="width:120px; height:120px;">
+                                                    <small class="d-block fw-bold text-dark" style="font-size: 11px;">
+                                                        <i class="ti ti-qrcode me-1 text-success"></i>{{ __('Scan to Pay via UPI') }}
+                                                    </small>
+                                                    <small class="d-block text-muted" style="font-size: 10px;">{{ $upiPay['upi_id'] }} &middot; {{ priceFormat($upiPay['amount_due']) }}</small>
+                                                </div>
+                                            @elseif (in_array(\Auth::user()->type, ['owner', 'manager'], true))
+                                                <a href="{{ route('payment.collection.settings') }}" class="btn btn-sm btn-outline-secondary action">
+                                                    <i class="ti ti-qrcode me-1"></i>{{ __('Add your UPI ID to show a payment QR') }}
+                                                </a>
+                                            @endif
                                         @else
                                             <div class="badge bg-success text-white p-2 px-3 fs-6">
                                                 <i class="ti ti-circle-check me-1"></i>Invoice Fully Paid

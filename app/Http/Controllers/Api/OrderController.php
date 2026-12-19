@@ -35,6 +35,22 @@ class OrderController extends Controller
         ];
     }
 
+    /** Wave2C: photo count and first thumbnail (signed, 60 min) for the order detail screen. */
+    private function photoSummary(Order $order): array
+    {
+        $photos = \App\Models\Media::where('parent_id', $order->parent_id)
+            ->where('attachable_type', $order->getMorphClass())
+            ->where('attachable_id', $order->id)
+            ->orderBy('id');
+        $first = (clone $photos)->first();
+
+        return [
+            'photos_count' => $photos->count(),
+            'first_photo_thumb_url' => $first ? $first->thumbUrl() : null,
+            'first_photo_url' => $first ? $first->url() : null,
+        ];
+    }
+
     public function index(Request $request)
     {
         $user = Auth::user();
@@ -144,7 +160,7 @@ class OrderController extends Controller
                 'notes' => $order->notes,
                 'total' => $currency_symbol . number_format($amount, 2),
                 'total_value' => $this->moneyValue($amount),
-            ] + $this->extraOrderFields($order, $amount),
+            ] + $this->extraOrderFields($order, $amount) + $this->photoSummary($order),
             'currency_symbol' => $currency_symbol,
         ]);
     }

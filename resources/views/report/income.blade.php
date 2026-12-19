@@ -58,6 +58,36 @@
                 </div>
             </div>
         </div>
+        {{-- Wave2B: GSTR-1 export (GST portal offline-tool CSV layouts) --}}
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">{{ __('GSTR-1 Export') }}</h5>
+                    <small class="text-muted">{{ __('Only invoices issued while your shop had a GSTIN are included.') }}
+                        <a href="{{ route('payment.collection.settings') }}">{{ __('GST settings') }}</a></small>
+                </div>
+                <div class="card-body">
+                    <form method="GET" action="{{ route('report.gstr1') }}" class="row g-2 align-items-end">
+                        <div class="col-md-4">
+                            <label class="form-label" for="gstr1_month">{{ __('Month') }}</label>
+                            <input type="month" id="gstr1_month" name="month" class="form-control" value="{{ now()->subMonth()->format('Y-m') }}" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="gstr1_section">{{ __('Section') }}</label>
+                            <select id="gstr1_section" name="section" class="form-control">
+                                <option value="b2b">{{ __('B2B (registered customers)') }}</option>
+                                <option value="b2cl">{{ __('B2CL (large inter-state, unregistered)') }}</option>
+                                <option value="b2cs">{{ __('B2CS (other unregistered)') }}</option>
+                                <option value="hsn">{{ __('HSN summary') }}</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <button type="submit" class="btn btn-secondary w-100"><i class="ti ti-download me-1"></i>{{ __('Download CSV') }}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
     </div>
 @endsection
 

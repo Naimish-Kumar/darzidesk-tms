@@ -17,6 +17,9 @@ class Kernel extends ConsoleKernel
     {
         // Remove API tokens that expired more than a day ago (config/sanctum.php 'expiration').
         $schedule->command('sanctum:prune-expired --hours=24')->daily();
+
+        // Trial / delivery reminders to customers and overdue alerts to owners (each sent once).
+        $schedule->command('reminders:send')->hourly()->withoutOverlapping();
     }
 
     /**

@@ -7,14 +7,22 @@ use Illuminate\Http\Request;
 
 class InventoryManagementController extends Controller
 {
+    use \App\Http\Controllers\Concerns\GuardsWebPermission;
+
+    public function __construct()
+    {
+        $this->guardWith(['type=manager']);
+    }
+
     public function index(Request $request)
     {
         $query = Material::query();
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where('name', 'like', "%{$search}%")
-                  ->orWhere('code', 'like', "%{$search}%");
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%");
+            });
         }
 
         $materials = $query->latest()->get();

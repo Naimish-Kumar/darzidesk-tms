@@ -113,7 +113,9 @@ class MeasurementController extends Controller
 
             $module = 'measurement_create';
             $notification = Notification::where('parent_id', parentId())->where('module', $module)->first();
-            $notification->measurement = $measurementDetails;
+            if (!empty($notification)) {
+                $notification->measurement = $measurementDetails;
+            }
             $setting = settings();
             $errorMessage = '';
 
@@ -145,7 +147,9 @@ class MeasurementController extends Controller
 
             $module = 'measurement_assign';
             $notification = Notification::where('parent_id', parentId())->where('module', $module)->first();
-            $notification->measurement = $measurementDetails;
+            if (!empty($notification)) {
+                $notification->measurement = $measurementDetails;
+            }
             $setting = settings();
             $errorMessage = '';
 

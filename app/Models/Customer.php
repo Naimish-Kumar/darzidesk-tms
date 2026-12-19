@@ -18,6 +18,8 @@ class Customer extends Model
         'posture_notes',
         'fitting_photo',
         'parent_id',
+        'gstin',
+        'state_code',
     ];
 
 

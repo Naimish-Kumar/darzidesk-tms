@@ -83,6 +83,7 @@ Route::post('/social-login', function (Request $request) {
             'parent_id' => $user->parent_id ?? 1,
             'role' => $user->apiRoleName(),
             'permissions' => $user->apiPermissionNames(),
+            'is_worker' => $user->isWorker(),
         ]
     ]);
 })->middleware('throttle:10,1');
@@ -132,6 +133,7 @@ Route::post('/login', function (Request $request) {
             'created_at' => $user->created_at,
             'role' => $user->apiRoleName(),
             'permissions' => $user->apiPermissionNames(),
+            'is_worker' => $user->isWorker(),
         ]
     ]);
 })->middleware('throttle:10,1');
@@ -176,6 +178,7 @@ Route::post('/register', function (Request $request) {
             'created_at' => $user->created_at,
             'role' => $user->apiRoleName(),
             'permissions' => $user->apiPermissionNames(),
+            'is_worker' => $user->isWorker(),
         ]
     ]);
 })->middleware('throttle:5,1');
@@ -504,6 +507,7 @@ Route::middleware(['auth:sanctum', 'customer.restrict', 'subscription.active'])-
                 'parent_id' => $user->parent_id ?? 1,
                 'role' => $user->apiRoleName(),
                 'permissions' => $user->apiPermissionNames(),
+                'is_worker' => $user->isWorker(),
             ]
         ]);
     });
@@ -593,11 +597,17 @@ Route::middleware(['auth:sanctum', 'customer.restrict', 'subscription.active'])-
             'logo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
             'shop_logo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
             'bio' => 'nullable|string|max:1000',
+            'gstin' => ['nullable', 'string', 'max:20', \App\Services\GstCalculator::gstinRule()], // Wave2B
         ]);
 
         if ($request->has('name')) $user->name = $request->name;
         if ($request->has('email')) $user->email = $request->email;
         if ($request->has('phone_number')) $user->phone_number = $request->phone_number;
+        // Wave2B: shop GSTIN (the state code follows the GSTIN; POST /api/settings/gst sets it alone).
+        if ($request->exists('gstin') && (int) $user->id === (int) parentId()) {
+            $user->gstin = \App\Services\GstCalculator::normalizeGstin($request->gstin);
+            if (!empty($user->gstin)) $user->state_code = \App\Services\GstCalculator::stateFromGstin($user->gstin);
+        }
         if ($request->has('whatsapp_number')) $user->whatsapp_number = $request->whatsapp_number;
         if ($request->has('website')) $user->website = $request->website;
         if ($request->has('business_hours')) {
@@ -646,6 +656,8 @@ Route::middleware(['auth:sanctum', 'customer.restrict', 'subscription.active'])-
                 'city' => $user->city ?? '',
                 'website' => $user->website ?? '',
                 'business_hours' => $user->business_hours,
+                'gstin' => $user->gstin, // Wave2B
+                'state_code' => $user->state_code, // Wave2B
                 'shop_logo' => $logoUrl,
                 'profile' => $profileUrl,
                 'profile_photo_url' => $profileUrl,
@@ -870,6 +882,49 @@ Route::middleware(['auth:sanctum', 'customer.restrict', 'subscription.active'])-
     Route::post('/tailor-ledger/advance', [\App\Http\Controllers\Api\TailorLedgerController::class, 'recordAdvance'])->middleware('perm:manage user');
     Route::post('/tailor-ledger/settle', [\App\Http\Controllers\Api\TailorLedgerController::class, 'processSettlement'])->middleware('perm:manage user');
 
+    // --- Wave2B: UPI & GST ---
+    Route::get('/invoices/{id}/upi', [\App\Http\Controllers\Api\InvoiceCollectionController::class, 'upi'])->whereNumber('id')->middleware('perm:manage invoice,show invoice');
+    Route::post('/invoices/{id}/payment-link', [\App\Http\Controllers\Api\InvoiceCollectionController::class, 'createPaymentLink'])->whereNumber('id')->middleware(['perm:manage invoice,show invoice', 'throttle:20,1']);
+    Route::get('/invoices/{id}/payment-links', [\App\Http\Controllers\Api\InvoiceCollectionController::class, 'paymentLinks'])->whereNumber('id')->middleware('perm:manage invoice,show invoice');
+    Route::get('/settings/payments', [\App\Http\Controllers\Api\InvoiceCollectionController::class, 'paymentSettings'])->middleware('perm:type=manager');
+    Route::post('/settings/payments', [\App\Http\Controllers\Api\InvoiceCollectionController::class, 'updatePaymentSettings'])->middleware('perm:type=manager');
+    Route::get('/settings/gst', [\App\Http\Controllers\Api\InvoiceCollectionController::class, 'gstSettings'])->middleware('perm:type=manager');
+    Route::post('/settings/gst', [\App\Http\Controllers\Api\InvoiceCollectionController::class, 'updateGstSettings'])->middleware('perm:type=manager');
+    Route::get('/reports/gstr1', [\App\Http\Controllers\Api\InvoiceCollectionController::class, 'gstr1'])->middleware('perm:manage income report');
+    // --- end Wave2B ---
+
+    // --- Wave2C: photos & worker mode ---
+    // Photo permissions are checked in the controller (assigned workers may add finished/fitting order photos).
+    Route::get('/orders/{id}/photos', [\App\Http\Controllers\Api\MediaController::class, 'orderIndex'])->whereNumber('id');
+    Route::post('/orders/{id}/photos', [\App\Http\Controllers\Api\MediaController::class, 'orderStore'])->whereNumber('id')->middleware('throttle:60,1');
+    Route::get('/measurements/{id}/photos', [\App\Http\Controllers\Api\MediaController::class, 'measurementIndex'])->whereNumber('id');
+    Route::post('/measurements/{id}/photos', [\App\Http\Controllers\Api\MediaController::class, 'measurementStore'])->whereNumber('id')->middleware('throttle:60,1');
+    Route::get('/customers/{id}/photos', [\App\Http\Controllers\Api\MediaController::class, 'customerIndex'])->whereNumber('id');
+    Route::post('/customers/{id}/photos', [\App\Http\Controllers\Api\MediaController::class, 'customerStore'])->whereNumber('id')->middleware('throttle:60,1');
+    Route::delete('/photos/{id}', [\App\Http\Controllers\Api\MediaController::class, 'destroy'])->whereNumber('id');
+
+    // Worker (tailor) mode: own tasks / completion / earnings.
+    Route::get('/worker/tasks', [\App\Http\Controllers\Api\WorkerController::class, 'tasks']);
+    Route::post('/worker/tasks/{id}/complete', [\App\Http\Controllers\Api\WorkerController::class, 'complete'])->whereNumber('id');
+    Route::get('/worker/earnings', [\App\Http\Controllers\Api\WorkerController::class, 'earnings']);
+
+    // Piece-rate card.
+    Route::get('/piece-rates', [\App\Http\Controllers\Api\PieceRateController::class, 'index'])->middleware('perm:manage user,type=manager');
+    Route::post('/piece-rates', [\App\Http\Controllers\Api\PieceRateController::class, 'store'])->middleware('perm:manage user,type=manager');
+    Route::put('/piece-rates/{id}', [\App\Http\Controllers\Api\PieceRateController::class, 'update'])->whereNumber('id')->middleware('perm:manage user,type=manager');
+    Route::delete('/piece-rates/{id}', [\App\Http\Controllers\Api\PieceRateController::class, 'destroy'])->whereNumber('id')->middleware('perm:manage user,type=manager');
+    // --- end Wave2C ---
+
+    // --- Wave2A: documents & reminders ---
+    // PDFs open inline (add ?download=1 to force a download). share-links also returns signed public PDF URLs.
+    Route::get('/invoices/{id}/pdf', [\App\Http\Controllers\Api\DocumentController::class, 'invoicePdf'])->whereNumber('id')->middleware('perm:manage invoice,show invoice');
+    Route::get('/invoices/{id}/payments/{paymentId}/receipt-pdf', [\App\Http\Controllers\Api\DocumentController::class, 'receiptPdf'])->whereNumber('id')->whereNumber('paymentId')->middleware('perm:manage invoice,show invoice');
+    Route::get('/orders/{id}/ready-slip-pdf', [\App\Http\Controllers\Api\DocumentController::class, 'readySlipPdf'])->whereNumber('id')->middleware('perm:manage order,show order');
+    Route::get('/orders/{id}/share-links', [\App\Http\Controllers\Api\DocumentController::class, 'shareLinks'])->whereNumber('id')->middleware('perm:manage order,show order');
+    Route::get('/settings/reminders', [\App\Http\Controllers\Api\ReminderSettingController::class, 'show'])->middleware('perm:type=manager');
+    Route::post('/settings/reminders', [\App\Http\Controllers\Api\ReminderSettingController::class, 'update'])->middleware('perm:type=manager');
+    // --- end Wave2A ---
+
     // Fitting & Trial Appointment Routes
     Route::get('/appointments', [\App\Http\Controllers\Api\AppointmentController::class, 'index'])->middleware('perm:manage customer');
     Route::post('/appointments', [\App\Http\Controllers\Api\AppointmentController::class, 'store'])->middleware('perm:manage customer');
@@ -907,3 +962,18 @@ Route::middleware(['auth:sanctum', 'customer.restrict', 'subscription.active'])-
 // Public WhatsApp Webhook Route
 Route::get('/webhooks/whatsapp', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'verifyWebhook'])->middleware('throttle:30,1');
 Route::post('/webhooks/whatsapp', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'handleWebhook'])->middleware('throttle:120,1');
+
+// --- Wave2B: UPI & GST (public) ---
+// Razorpay webhook of a shop's own Razorpay account; authenticated by X-Razorpay-Signature.
+Route::post('/webhooks/razorpay/{shop}', [\App\Http\Controllers\Api\RazorpayWebhookController::class, 'handle'])->whereNumber('shop')->middleware('throttle:120,1');
+// --- end Wave2B ---
+
+// --- Wave2A: documents & reminders (public, signed) ---
+// Temporary signed links (7 days) from GET /api/orders/{id}/share-links and WhatsApp auto-send,
+// so a customer can open the PDF without logging in. Tampered or expired links get 403.
+Route::middleware(['signed', 'throttle:30,1'])->prefix('public/documents')->group(function () {
+    Route::get('/invoice/{id}', [\App\Http\Controllers\Api\DocumentController::class, 'publicInvoicePdf'])->whereNumber('id')->name('documents.public.invoice');
+    Route::get('/invoice/{id}/payments/{paymentId}', [\App\Http\Controllers\Api\DocumentController::class, 'publicReceiptPdf'])->whereNumber('id')->whereNumber('paymentId')->name('documents.public.receipt');
+    Route::get('/order/{id}/ready-slip', [\App\Http\Controllers\Api\DocumentController::class, 'publicReadySlipPdf'])->whereNumber('id')->name('documents.public.ready-slip');
+});
+// --- end Wave2A ---

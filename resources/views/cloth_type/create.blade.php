@@ -45,6 +45,10 @@
                             {{ Form::label('note', __('Note'), ['class' => 'form-label']) }}
                             {{ Form::text('note', old('note'), ['class' => 'form-control', 'placeholder' => __('Enter note')]) }}
                         </div>
+                        <div class="form-group col-md-4">
+                            {{ Form::label('hsn_sac', __('HSN / SAC Code'), ['class' => 'form-label']) }}
+                            {{ Form::text('hsn_sac', old('hsn_sac'), ['class' => 'form-control', 'placeholder' => __('e.g. 998821 (tailoring)'), 'pattern' => '\d{4,8}', 'maxlength' => 8]) }}
+                        </div>
                     </div>
                     <div class="row  mt-5">
                         <h5 class="mb-20">

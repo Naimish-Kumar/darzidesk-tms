@@ -10,6 +10,13 @@ use Illuminate\Http\Request;
 
 class ProductionKanbanController extends Controller
 {
+    use \App\Http\Controllers\Concerns\GuardsWebPermission;
+
+    public function __construct()
+    {
+        $this->guardWith(['manage order'], ['index']);
+    }
+
     public function index()
     {
         $stages = ProductionStage::orderBy('order_index', 'asc')->get();
@@ -32,10 +39,12 @@ class ProductionKanbanController extends Controller
 
         // Ensure orders without stage get assigned to default stage
         if ($firstStage) {
-            Order::whereNull('production_stage_id')->update(['production_stage_id' => $firstStage->id]);
+            // Order has no shop global scope (its own booted() replaces ParentIdTrait's): filter explicitly.
+            Order::where('parent_id', parentId())->whereNull('production_stage_id')->update(['production_stage_id' => $firstStage->id]);
         }
 
         $orders = Order::with(['customers', 'clothTypes', 'users', 'productionStage', 'assignments.worker'])
+            ->where('parent_id', parentId())
             ->orderBy('id', 'desc')
             ->get();
 
@@ -71,8 +80,8 @@ class ProductionKanbanController extends Controller
             'stage_id' => 'required|integer',
         ]);
 
-        // Both lookups are scoped to the current shop by ParentScope.
-        $order = Order::findOrFail($request->order_id);
+        // Order has no shop global scope, so it is filtered explicitly; ProductionStage is scoped by ParentScope.
+        $order = Order::where('parent_id', parentId())->findOrFail($request->order_id);
         $stage = ProductionStage::findOrFail($request->stage_id);
 
         // Same stage -> status mapping as the production pipeline; never auto-sets 'delivered'
@@ -124,7 +133,7 @@ class ProductionKanbanController extends Controller
             'notes' => 'nullable|string|max:500',
         ]);
 
-        $order = Order::findOrFail($request->order_id);
+        $order = Order::where('parent_id', parentId())->findOrFail($request->order_id);
 
         // The worker must belong to this shop.
         $parentId = parentId();

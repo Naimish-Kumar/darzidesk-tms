@@ -21,6 +21,10 @@
             {{ Form::label('city', __('City'), ['class' => 'form-label']) }}
             {{ Form::text('city', (!empty($user) && $user->customers) ? $user->customers->city : null, ['class' => 'form-control', 'placeholder' => __('Enter city')]) }}
         </div>
+        <div class="form-group col-md-6">
+            {{ Form::label('gstin', __('Customer GSTIN (optional)'), ['class' => 'form-label']) }}
+            {{ Form::text('gstin', (!empty($user) && $user->customers) ? $user->customers->gstin : null, ['class' => 'form-control text-uppercase', 'placeholder' => __('e.g. 29ABCDE1234F1Z5'), 'maxlength' => 15]) }}
+        </div>
         <div class="form-group  col-md-6">
             {{ Form::label('address', __('Address'), ['class' => 'form-label']) }}
             {{ Form::textarea('address', (!empty($user) && $user->customers) ? $user->customers->address : null, ['class' => 'form-control', 'rows' => 3]) }}

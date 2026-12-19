@@ -236,6 +236,7 @@
             </div>
         </div>
     </div>
+    @include('media._gallery', ['mediaType' => 'order', 'mediaItem' => $order])
 @endsection
 @push('css-page')
     <style>

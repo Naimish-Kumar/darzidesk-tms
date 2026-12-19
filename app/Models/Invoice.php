@@ -20,6 +20,20 @@ class Invoice extends Model
         'status',
         'parent_id',
     ];
+
+    protected static function boot()
+    {
+        parent::boot();
+
+        // GST: a new invoice or a change of customer re-computes the CGST/SGST/IGST snapshot
+        // (no-op for shops without a GSTIN). The snapshot itself is written with saveQuietly().
+        static::saved(function (Invoice $invoice) {
+            if ($invoice->wasRecentlyCreated || $invoice->wasChanged(['customer_id', 'parent_id'])) {
+                \App\Services\GstCalculator::applyToInvoice($invoice);
+            }
+        });
+    }
+
     public static $status = [
         'paid' => 'Paid',
         'unpaid' => 'Unpaid',

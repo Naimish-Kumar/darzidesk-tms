@@ -58,7 +58,8 @@ class ClothTypeController extends Controller
             $authUser = User::find($ids);
             $totalClothType = $authUser->totalClothType();
             $subscription = Subscription::find($authUser->subscription);
-            if ($totalClothType >= $subscription->cloth_type_limit && $subscription->cloth_type_limit != 0) {
+            // No plan assigned: no limit, same as the API plan.limit middleware.
+            if ($subscription && $subscription->cloth_type_limit != 0 && $totalClothType >= $subscription->cloth_type_limit) {
                 return redirect()->back()->with('error', __('Your cloth type limit is over, please upgrade your subscription.'));
             }
             $clothType = new ClothType();
@@ -67,10 +68,15 @@ class ClothTypeController extends Controller
             $clothType->amount = $request->amount;
             $clothType->taxes = !empty($request->taxes) ? implode(',', $request->taxes) : null;
             $clothType->note = !empty($request->note) ? $request->note : null;
+            if ($request->exists('hsn_sac')) {
+                $hsn = preg_replace('/\D/', '', (string) $request->hsn_sac);
+                $clothType->hsn_sac = (strlen($hsn) >= 4 && strlen($hsn) <= 8) ? $hsn : null;
+            }
             $clothType->parent_id = parentId();
             $clothType->save();
 
-            if (count($request->measurement_title) > 0 && count($request->measurement_unit) > 0 && count($request->order) > 0) {
+            // Measurement rows are optional: a cloth type can be saved without any.
+            if (is_array($request->measurement_title) && is_array($request->measurement_unit) && is_array($request->order)) {
                 $measurement_title = $request->measurement_title;
                 $measurement_unit = $request->measurement_unit;
                 $order = $request->order;
@@ -79,8 +85,8 @@ class ClothTypeController extends Controller
                     $clothMeasureType = new ClothMeasureType();
                     $clothMeasureType->cloth_type_id = $clothType->id;
                     $clothMeasureType->title = $title;
-                    $clothMeasureType->unit = $measurement_unit[$key];
-                    $clothMeasureType->order = $order[$key];
+                    $clothMeasureType->unit = $measurement_unit[$key] ?? null;
+                    $clothMeasureType->order = $order[$key] ?? $key;
                     $clothMeasureType->save();
                 }
             }
@@ -143,24 +149,32 @@ class ClothTypeController extends Controller
             $clothType->amount = $request->amount;
             $clothType->taxes = !empty($request->taxes) ? implode(',', $request->taxes) : null;
             $clothType->note = !empty($request->note) ? $request->note : null;
+            if ($request->exists('hsn_sac')) {
+                $hsn = preg_replace('/\D/', '', (string) $request->hsn_sac);
+                $clothType->hsn_sac = (strlen($hsn) >= 4 && strlen($hsn) <= 8) ? $hsn : null;
+            }
             $clothType->save();
 
-            if (count($request->measurement_title) > 0 && count($request->measurement_unit) > 0 && count($request->order) > 0) {
+            // Measurement rows are optional: a cloth type can be saved without any.
+            if (is_array($request->measurement_title) && is_array($request->measurement_unit) && is_array($request->order)) {
                 $id = $request->id;
                 $measurement_title = $request->measurement_title;
                 $measurement_unit = $request->measurement_unit;
                 $order = $request->order;
 
                 foreach ($measurement_title as $key => $title) {
+                    $clothMeasureType = null;
                     if (isset($id[$key]) && !empty($id[$key])) {
-                        $clothMeasureType = ClothMeasureType::find($id[$key]);
-                    } else {
+                        // Only rows of this cloth type: an id from another shop is treated as a new row.
+                        $clothMeasureType = ClothMeasureType::where('cloth_type_id', $clothType->id)->find($id[$key]);
+                    }
+                    if (empty($clothMeasureType)) {
                         $clothMeasureType = new ClothMeasureType();
                         $clothMeasureType->cloth_type_id = $clothType->id;
                     }
                     $clothMeasureType->title = $title;
-                    $clothMeasureType->unit = $measurement_unit[$key];
-                    $clothMeasureType->order = $order[$key];
+                    $clothMeasureType->unit = $measurement_unit[$key] ?? null;
+                    $clothMeasureType->order = $order[$key] ?? $key;
                     $clothMeasureType->save();
                 }
             }

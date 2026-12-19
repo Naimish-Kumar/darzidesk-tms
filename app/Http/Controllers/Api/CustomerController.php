@@ -34,6 +34,8 @@ class CustomerController extends Controller
             'notes' => $profile->notes ?? null,
             'city' => $user->city ?? ($profile->city ?? null),
             'address' => $user->address ?? ($profile->address ?? null),
+            'gstin' => $profile->gstin ?? null,
+            'state_code' => $profile->state_code ?? null,
         ]);
     }
 
@@ -101,6 +103,8 @@ class CustomerController extends Controller
             'body_shape' => 'nullable|string',
             'posture_notes' => 'nullable|string',
             'fitting_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:4096',
+            'gstin' => ['nullable', 'string', 'max:20', \App\Services\GstCalculator::gstinRule()],
+            'state_code' => 'nullable|string|max:2',
         ]);
 
         $fittingPhotoPath = null;
@@ -134,6 +138,9 @@ class CustomerController extends Controller
         $profile->notes = $request->notes;
         $profile->body_shape = $request->body_shape;
         $profile->posture_notes = $request->posture_notes;
+        $profile->gstin = \App\Services\GstCalculator::normalizeGstin($request->gstin);
+        $profile->state_code = \App\Services\GstCalculator::stateFromGstin($profile->gstin)
+            ?? \App\Services\GstCalculator::normalizeStateCode($request->state_code);
         $profile->fitting_photo = $fittingPhotoPath;
         $profile->parent_id = parentId();
         $profile->save();
@@ -154,6 +161,8 @@ class CustomerController extends Controller
             'body_shape' => 'nullable|string',
             'posture_notes' => 'nullable|string',
             'fitting_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:4096',
+            'gstin' => ['nullable', 'string', 'max:20', \App\Services\GstCalculator::gstinRule()],
+            'state_code' => 'nullable|string|max:2',
         ]);
 
         $customer->name = $request->name;
@@ -175,6 +184,9 @@ class CustomerController extends Controller
         if ($request->has('notes')) $profile->notes = $request->notes;
         if ($request->has('city')) $profile->city = $request->city;
         if ($request->has('address')) $profile->address = $request->address;
+        if ($request->exists('gstin')) $profile->gstin = \App\Services\GstCalculator::normalizeGstin($request->gstin);
+        if ($request->exists('state_code')) $profile->state_code = \App\Services\GstCalculator::normalizeStateCode($request->state_code);
+        if (!empty($profile->gstin)) $profile->state_code = \App\Services\GstCalculator::stateFromGstin($profile->gstin);
         if ($request->hasFile('fitting_photo')) {
             $profile->fitting_photo = $request->file('fitting_photo')->store('fitting_photos', 'public');
         }

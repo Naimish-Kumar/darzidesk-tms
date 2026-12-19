@@ -11,6 +11,14 @@ use Illuminate\Support\Facades\DB;
 
 class TailorLedgerController extends Controller
 {
+    private function isShopStaff(int $userId): bool
+    {
+        return User::where('id', $userId)
+            ->where('parent_id', parentId())
+            ->whereNotIn('type', ['customer', 'owner', 'super admin'])
+            ->exists();
+    }
+
     public function index()
     {
         $parentId = parentId();
@@ -91,6 +99,11 @@ class TailorLedgerController extends Controller
             'notes' => 'nullable|string',
         ]);
 
+        // The tailor must be a staff member of this shop.
+        if (!$this->isShopStaff((int) $request->tailor_id)) {
+            return response()->json(['success' => false, 'message' => 'This staff member does not belong to your shop.'], 422);
+        }
+
         $ledger = TailorLedger::create([
             'tailor_id' => $request->tailor_id,
             'type' => 'advance',
@@ -113,6 +126,11 @@ class TailorLedgerController extends Controller
             'amount' => 'required|numeric|min:1',
             'notes' => 'nullable|string',
         ]);
+
+        // The tailor must be a staff member of this shop.
+        if (!$this->isShopStaff((int) $request->tailor_id)) {
+            return response()->json(['success' => false, 'message' => 'This staff member does not belong to your shop.'], 422);
+        }
 
         $ledger = TailorLedger::create([
             'tailor_id' => $request->tailor_id,

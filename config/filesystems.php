@@ -38,6 +38,15 @@ return [
             'throw' => false,
         ],
 
+        // Customer photos (orders / measurements / customers). Not web-reachable: served only through
+        // signed /media/{id} URLs (see App\Http\Controllers\MediaController).
+        'private' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private'),
+            'visibility' => 'private',
+            'throw' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

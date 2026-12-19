@@ -143,11 +143,13 @@ class WorkerAssignmentController extends Controller
             'status' => 'required|in:pending,in_progress,completed',
         ]);
 
+        $oldStatus = $assignment->status;
         $assignment->status = $request->status;
         if ($request->status === 'completed') {
             $assignment->completed_at = now();
         }
         $assignment->save();
+        \App\Services\WorkerTaskService::syncEarningAfterStatusChange($assignment, $oldStatus);
 
         return redirect()->back()->with('success', __('Task status updated successfully.'));
     }

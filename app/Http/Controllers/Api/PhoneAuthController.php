@@ -227,6 +227,7 @@ class PhoneAuthController extends Controller
             'created_at' => $user->created_at,
             'role' => $user->apiRoleName(),
             'permissions' => $user->apiPermissionNames(),
+            'is_worker' => $user->isWorker(),
         ];
     }
 }

@@ -533,6 +533,22 @@ Route::group(
         Route::post('order-status-update', [OrderController::class, 'statusUpdate'])->name('order.status.update');
     }
 );
+// --- Wave2B: UPI & GST ---
+Route::middleware(['auth', 'XSS', 'subscription.active'])->group(function () {
+    Route::get('reports/gstr1', [\App\Http\Controllers\GstReportController::class, 'gstr1'])->name('report.gstr1');
+    Route::get('payment-collection-settings', [\App\Http\Controllers\PaymentCollectionSettingsController::class, 'index'])->name('payment.collection.settings');
+    Route::post('payment-collection-settings', [\App\Http\Controllers\PaymentCollectionSettingsController::class, 'update'])->name('payment.collection.settings.update');
+});
+// --- end Wave2B ---
+// --- Wave2C: photos & worker mode ---
+// Private photos: the signed URL is the authorization (403 when unsigned, expired or tampered).
+Route::get('media/{media}', [\App\Http\Controllers\MediaController::class, 'show'])->whereNumber('media')->name('media.show')->middleware(['signed', 'throttle:240,1']);
+Route::get('media/{media}/thumb', [\App\Http\Controllers\MediaController::class, 'thumb'])->whereNumber('media')->name('media.thumb')->middleware(['signed', 'throttle:240,1']);
+Route::middleware(['auth', 'XSS', 'subscription.active'])->group(function () {
+    Route::post('media-upload/{type}/{id}', [\App\Http\Controllers\MediaController::class, 'upload'])->whereIn('type', ['order', 'measurement', 'customer'])->whereNumber('id')->name('media.upload');
+    Route::delete('media-upload/{media}', [\App\Http\Controllers\MediaController::class, 'destroy'])->whereNumber('media')->name('media.destroy');
+});
+// --- end Wave2C ---
 //-------------------------------Invoice-------------------------------------------
 Route::group(
     [

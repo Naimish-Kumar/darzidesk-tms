@@ -8,6 +8,13 @@ use Illuminate\Http\Request;
 
 class ProductionPipelineController extends Controller
 {
+    use \App\Http\Controllers\Concerns\GuardsWebPermission;
+
+    public function __construct()
+    {
+        $this->guardWith(['manage order'], ['index']);
+    }
+
     /**
      * Order statuses that a production stage move must never overwrite.
      * Delivery is only reached through invoicing; cancelled/on-hold are manual decisions.
@@ -65,6 +72,7 @@ class ProductionPipelineController extends Controller
         }
 
         $orders = Order::with(['customer', 'clothType'])
+            ->where('parent_id', parentId())
             ->whereNotIn('status', ['delivered', 'cancelled'])
             ->latest()
             ->get();
@@ -101,8 +109,8 @@ class ProductionPipelineController extends Controller
             'stage_id' => 'required|integer',
         ]);
 
-        // Both lookups are scoped to the current shop by ParentScope.
-        $order = Order::findOrFail($request->order_id);
+        // Order has no shop global scope, so it is filtered explicitly; ProductionStage is scoped by ParentScope.
+        $order = Order::where('parent_id', parentId())->findOrFail($request->order_id);
         $stage = ProductionStage::findOrFail($request->stage_id);
 
         self::applyStage($order, $stage);

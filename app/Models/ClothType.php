@@ -19,6 +19,7 @@ class ClothType extends Model
         'taxes',
         'note',
         'parent_id',
+        'hsn_sac',
     ];
 
     public static $gender=[

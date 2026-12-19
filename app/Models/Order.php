@@ -11,6 +11,9 @@ class Order extends Model
 {
     protected static function booted()
     {
+        // Keep the shop global scope + parent_id defaulting from ParentIdTrait.
+        static::bootedParentId();
+
         static::creating(function (Order $order) {
             if (empty($order->tracking_token)) {
                 $order->tracking_token = (string) \Illuminate\Support\Str::uuid();
@@ -30,7 +33,10 @@ class Order extends Model
     }
 
     use HasFactory;
-    use ParentIdTrait;
+    use ParentIdTrait {
+        booted as protected bootedParentId;
+    }
+    use \App\Traits\HasMedia;
 
     protected $fillable = [
         'order_id',

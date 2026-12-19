@@ -16,6 +16,7 @@ class User extends Authenticatable
     use HasRoles;
     use Notifiable;
     use Impersonate;
+    use \App\Traits\HasMedia;
 
 
     protected $fillable = [
@@ -85,7 +86,32 @@ class User extends Authenticatable
         return [
             'role' => $this->apiRoleName(),
             'permissions' => $this->apiPermissionNames(),
+            'is_worker' => $this->isWorker(),
         ];
+    }
+
+    /** User types whose main job is production work (tailors / karigars). */
+    public const WORKER_TYPES = ['employee', 'worker', 'tailor'];
+
+    /**
+     * True when the mobile app should open worker (tailor) mode for this user:
+     * a shop staff account (not owner, super admin, manager or customer) that is either of a
+     * production type (employee / worker / tailor) or cannot manage orders. Those are exactly the
+     * users the production endpoints already limit to their own assigned tasks.
+     */
+    public function isWorker(): bool
+    {
+        if (in_array($this->type, ['owner', 'super admin', 'manager', 'customer'], true)) {
+            return false;
+        }
+        if (in_array($this->type, self::WORKER_TYPES, true)) {
+            return true;
+        }
+        try {
+            return !$this->can('manage order');
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /**
