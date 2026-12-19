@@ -26,6 +26,31 @@ class PhoneAuthController extends Controller
 
     public function verifyOtp(Request $request, Msg91Service $msg91)
     {
+        // Fast path: client-side MSG91 SendOTP SDK already verified the SMS OTP and sends a JWT access_token.
+        if ($request->filled('access_token')) {
+            $request->validate([
+                'access_token' => 'required|string',
+                'phone_number' => 'nullable|string|min:8|max:20',
+                'device_name' => 'nullable|string|max:100',
+            ]);
+
+            $tokenResult = $msg91->verifyAccessToken($request->access_token);
+            if (!$tokenResult['success']) {
+                return response()->json($tokenResult, 422);
+            }
+
+            $verifiedIdentifier = $tokenResult['identifier'] ?: $request->phone_number;
+            if (empty($verifiedIdentifier)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Could not determine verified phone number.',
+                ], 422);
+            }
+
+            $formattedPhone = $msg91->formatPhoneNumber((string) $verifiedIdentifier);
+            return $this->respondWithVerifiedPhone($formattedPhone, $request, $msg91);
+        }
+
         $request->validate([
             'phone_number' => 'required|string|min:8|max:20',
             'otp' => 'required|string|min:4|max:8',
@@ -39,6 +64,11 @@ class PhoneAuthController extends Controller
         }
 
         $formattedPhone = $msg91->formatPhoneNumber($request->phone_number);
+        return $this->respondWithVerifiedPhone($formattedPhone, $request, $msg91);
+    }
+
+    protected function respondWithVerifiedPhone(string $formattedPhone, Request $request, Msg91Service $msg91)
+    {
         $user = $this->findUserByPhone($formattedPhone, $msg91);
 
         if ($user) {

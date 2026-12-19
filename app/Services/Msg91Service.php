@@ -367,4 +367,70 @@ class Msg91Service
             'message' => 'Invalid or expired OTP code.',
         ];
     }
+
+    /**
+     * Verify a JWT access token issued by MSG91's client-side SendOTP SDK.
+     * Official spec: POST https://control.msg91.com/api/v5/widget/verifyAccessToken
+     * with JSON body {authkey, access-token} and Content-Type/Accept headers only.
+     */
+    public function verifyAccessToken(string $accessToken): array
+    {
+        if (empty($this->authKey)) {
+            return [
+                'success' => false,
+                'message' => 'MSG91 auth key is not configured on the server.',
+            ];
+        }
+
+        try {
+            $response = Http::withHeaders([
+                'Content-Type' => 'application/json',
+                'Accept' => 'application/json',
+            ])->timeout(15)->post('https://control.msg91.com/api/v5/widget/verifyAccessToken', [
+                'authkey' => $this->authKey,
+                'access-token' => $accessToken,
+            ]);
+
+            $body = $response->json() ?? [];
+            $isSuccess = $response->successful() && (
+                (isset($body['type']) && strtolower($body['type']) === 'success') ||
+                isset($body['data']['identifier']) ||
+                isset($body['identifier']) ||
+                isset($body['data']['mobile']) ||
+                isset($body['mobile'])
+            );
+
+            if ($isSuccess) {
+                $identifier = $body['data']['identifier']
+                    ?? $body['identifier']
+                    ?? $body['data']['mobile']
+                    ?? $body['mobile']
+                    ?? (is_string($body['message'] ?? null) ? $body['message'] : null);
+
+                return [
+                    'success' => true,
+                    'identifier' => $identifier,
+                    'message' => 'Phone number verified successfully.',
+                ];
+            }
+
+            Log::warning('MSG91 verifyAccessToken failed', [
+                'status' => $response->status(),
+                'type' => $body['type'] ?? null,
+                'code' => $body['code'] ?? null,
+                'message' => $body['message'] ?? null,
+            ]);
+
+            return [
+                'success' => false,
+                'message' => $body['message'] ?? 'Could not verify OTP token with MSG91.',
+            ];
+        } catch (\Throwable $e) {
+            Log::error('MSG91 verifyAccessToken exception: ' . $e->getMessage());
+            return [
+                'success' => false,
+                'message' => 'Could not verify OTP token right now. Please try again.',
+            ];
+        }
+    }
 }
