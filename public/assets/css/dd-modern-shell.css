@@ -521,9 +521,11 @@ body.pc-sidebar-hide .pc-sidebar .m-header {
     color: #86EFAC !important;
 }
 
-/* Modern Empty State for ALL DataTables */
+/* Modern Empty State for ALL DataTables (v1 & v2) */
 .table-card .table tbody td.dataTables_empty,
-table.dataTable tbody td.dataTables_empty {
+.table-card .table tbody td.dt-empty,
+table.dataTable tbody td.dataTables_empty,
+table.dataTable tbody td.dt-empty {
     padding: 56px 24px !important;
     text-align: center !important;
     background:
@@ -537,7 +539,9 @@ table.dataTable tbody td.dataTables_empty {
     letter-spacing: 0.01em !important;
 }
 .table-card .table tbody td.dataTables_empty::before,
-table.dataTable tbody td.dataTables_empty::before {
+.table-card .table tbody td.dt-empty::before,
+table.dataTable tbody td.dataTables_empty::before,
+table.dataTable tbody td.dt-empty::before {
     content: "\ea52";
     font-family: 'tabler-icons' !important;
     display: flex;
@@ -554,7 +558,9 @@ table.dataTable tbody td.dataTables_empty::before {
     font-weight: 400;
 }
 .table-card .table tbody td.dataTables_empty::after,
-table.dataTable tbody td.dataTables_empty::after {
+.table-card .table tbody td.dt-empty::after,
+table.dataTable tbody td.dataTables_empty::after,
+table.dataTable tbody td.dt-empty::after {
     content: "Try adjusting your search filter or create a new entry to get started.";
     display: block;
     margin-top: 6px;
