@@ -362,7 +362,10 @@ class UserController extends Controller
             if (\Auth::user()->type == 'manager' && $user->type != 'employee') {
                 return redirect()->back()->with('error', __('Permission Denied.'));
             }
-            if ($user->type == 'owner') {
+            if ($user->type == 'super admin' || $user->id === \Auth::id()) {
+                return redirect()->back()->with('error', __('This account cannot be deleted.'));
+            }
+            if ($user->type == 'owner' && \Auth::user()->type !== 'super admin') {
                 return redirect()->back()->with('error', __('Owner cannot be deleted.'));
             }
             $user->delete();

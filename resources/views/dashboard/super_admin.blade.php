@@ -8,314 +8,399 @@
 @endsection
 
 @push('css-page')
-    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --dd-teal: #D9A441;
-            --dd-teal-light: #102B45;
-            --dd-teal-dark: #F4C861;
-            --dd-navy: #0B2239;
-            --dd-card: #0B2239;
-            --dd-border: #29435D;
-            --dd-text: #FFFFFF;
-            --dd-text-muted: #8FA1B5;
-            --dd-green: #D9A441;
-            --dd-green-bg: rgba(217, 164, 65, 0.15);
-            --dd-orange: #F4C861;
-            --dd-orange-bg: rgba(244, 200, 97, 0.15);
-            --dd-blue: #3B82F6;
-            --dd-blue-bg: rgba(59, 130, 246, 0.15);
-            --dd-red: #EF4444;
-            --dd-red-bg: rgba(239, 68, 68, 0.15);
+            --dd-gold: #D9A441;
+            --dd-gold-bright: #F4C861;
+            --dd-gold-soft: rgba(217, 164, 65, 0.12);
+            --dd-gold-ring: rgba(217, 164, 65, 0.28);
+            --dd-bg: #040E1A;
+            --dd-surface: #091828;
+            --dd-surface-2: #0E2238;
+            --dd-border: rgba(148, 179, 212, 0.14);
+            --dd-border-strong: rgba(217, 164, 65, 0.34);
+            --dd-text: #F8FAFC;
+            --dd-text-secondary: #CBD5E1;
+            --dd-text-muted: #7F93A8;
+            --dd-emerald: #34D399;
+            --dd-sky: #60A5FA;
+            --dd-violet: #A78BFA;
+            --dd-cyan: #22D3EE;
+            --dd-rose: #FB7185;
         }
 
         .dd-dashboard {
             font-family: 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
-            color: #D8E0E8;
+            color: var(--dd-text);
+            padding-bottom: 24px;
+        }
+        .dd-mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+        .dd-num { font-variant-numeric: tabular-nums; }
+
+        @keyframes ddFadeUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes ddPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+            50% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
+        }
+        .dd-anim { animation: ddFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .dd-delay-1 { animation-delay: 0.05s; }
+        .dd-delay-2 { animation-delay: 0.1s; }
+        .dd-delay-3 { animation-delay: 0.15s; }
+        @media (prefers-reduced-motion: reduce) {
+            .dd-anim { animation: none; }
+            .dd-live-dot { animation: none !important; }
         }
 
-        .dd-welcome-banner {
-            background: linear-gradient(135deg, #0B2239 0%, #102B45 100%);
-            border: 1px solid var(--dd-border);
-            border-left: 5px solid var(--dd-teal);
-            border-radius: 16px;
-            padding: 24px 28px;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-            margin-bottom: 28px;
+        .dd-live-dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--dd-emerald);
+            animation: ddPulse 2.2s infinite;
+            flex-shrink: 0;
         }
-        .dd-welcome-label {
+
+        /* Hero Command Header */
+        .dd-hero {
+            position: relative;
+            overflow: hidden;
+            background:
+                radial-gradient(640px 260px at 94% -10%, rgba(217, 164, 65, 0.20), transparent 62%),
+                radial-gradient(420px 220px at 6% 120%, rgba(59, 130, 246, 0.11), transparent 60%),
+                linear-gradient(135deg, #091B2E 0%, #071423 100%);
+            border: 1px solid var(--dd-border);
+            border-radius: 22px;
+            padding: 28px 30px;
+            margin-bottom: 22px;
+            box-shadow: 0 18px 42px -24px rgba(0, 0, 0, 0.78);
+        }
+        .dd-hero::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 22px;
+            padding: 1px;
+            background: linear-gradient(135deg, rgba(217, 164, 65, 0.38), transparent 42%, rgba(148, 179, 212, 0.12));
+            -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            pointer-events: none;
+        }
+        .dd-hero-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
             font-family: 'JetBrains Mono', monospace;
             font-size: 10.5px;
-            font-weight: 700;
-            color: var(--dd-teal);
-            letter-spacing: 1.2px;
+            font-weight: 600;
+            letter-spacing: 0.12em;
             text-transform: uppercase;
-            margin-bottom: 4px;
+            color: var(--dd-gold-bright);
+            background: var(--dd-gold-soft);
+            border: 1px solid var(--dd-gold-ring);
+            padding: 4px 11px;
+            border-radius: 999px;
+            margin-bottom: 12px;
         }
-        .dd-welcome-title {
-            font-size: 24px;
+        .dd-hero-title {
+            font-size: clamp(22px, 2.4vw, 30px);
             font-weight: 800;
+            letter-spacing: -0.025em;
             color: var(--dd-text);
-            margin-bottom: 0;
-            letter-spacing: -0.3px;
+            margin: 0;
         }
-        .dd-welcome-subtitle {
-            font-size: 13.5px;
-            color: var(--dd-text-muted);
-            margin-top: 4px;
-        }
-        .dd-welcome-avatar {
-            width: 52px;
-            height: 52px;
-            border-radius: 14px;
-            background: var(--dd-teal-light);
-            display: flex;
+        .dd-hero-subtitle { font-size: 14px; color: var(--dd-text-muted); margin: 6px 0 0; }
+        .dd-date-pill {
+            display: inline-flex;
             align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
+            gap: 8px;
+            padding: 8px 14px;
+            border-radius: 12px;
+            background: rgba(14, 34, 56, 0.72);
             border: 1px solid var(--dd-border);
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            color: var(--dd-text-secondary);
+            font-size: 12.5px;
+            font-weight: 600;
+            white-space: nowrap;
         }
-        .dd-welcome-avatar i {
-            font-size: 24px;
-            color: var(--dd-teal);
-        }
+        .dd-date-pill i { color: var(--dd-gold); font-size: 15px; }
 
-        .dd-quick-actions {
+        .dd-action-dock {
             display: flex;
-            gap: 10px;
             flex-wrap: wrap;
-            margin-top: 18px;
+            gap: 10px;
+            margin-top: 22px;
+            padding-top: 18px;
+            border-top: 1px solid var(--dd-border);
         }
         .dd-btn-primary {
-            background: linear-gradient(135deg, #D9A441 0%, #C38E45 100%);
-            color: #03111F;
+            background: linear-gradient(135deg, var(--dd-gold-bright) 0%, var(--dd-gold) 100%);
+            color: #061322;
             border: none;
-            border-radius: 10px;
-            padding: 8px 18px;
+            border-radius: 11px;
+            padding: 9px 18px;
             font-size: 13px;
             font-weight: 700;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            transition: all 0.2s ease;
+            gap: 7px;
             text-decoration: none;
-            box-shadow: 0 4px 12px rgba(217, 164, 65, 0.3);
+            transition: all 0.18s ease;
+            box-shadow: 0 8px 20px -8px rgba(217, 164, 65, 0.65);
         }
         .dd-btn-primary:hover {
-            background: linear-gradient(135deg, #F4C861 0%, #D9A441 100%);
-            color: #03111F;
+            color: #061322;
+            text-decoration: none;
             transform: translateY(-1px);
-            box-shadow: 0 6px 18px rgba(244, 200, 97, 0.4);
+            filter: brightness(1.06);
         }
-        .dd-btn-outline {
-            background: #102B45;
-            color: #D9A441;
-            border: 1.5px solid var(--dd-teal);
-            border-radius: 10px;
-            padding: 8px 18px;
+        .dd-btn-ghost {
+            background: rgba(14, 34, 56, 0.78);
+            color: var(--dd-text-secondary);
+            border: 1px solid var(--dd-border);
+            border-radius: 11px;
+            padding: 9px 16px;
             font-size: 13px;
-            font-weight: 700;
+            font-weight: 600;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            transition: all 0.2s ease;
+            gap: 7px;
             text-decoration: none;
+            transition: all 0.18s ease;
         }
-        .dd-btn-outline:hover {
-            background: var(--dd-teal);
-            color: #03111F;
+        .dd-btn-ghost i { color: var(--dd-gold); font-size: 16px; }
+        .dd-btn-ghost:hover {
+            background: var(--dd-surface-2);
+            border-color: var(--dd-border-strong);
+            color: var(--dd-text);
+            text-decoration: none;
+            transform: translateY(-1px);
         }
 
+        /* Section labels */
+        .dd-section-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
         .dd-section-label {
             font-family: 'JetBrains Mono', monospace;
             font-size: 10.5px;
             font-weight: 700;
             color: var(--dd-text-muted);
-            letter-spacing: 1.2px;
+            letter-spacing: 0.12em;
             text-transform: uppercase;
-            margin-bottom: 14px;
+            margin: 0;
         }
+        .dd-view-all {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--dd-gold-bright);
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: gap 0.16s ease;
+        }
+        .dd-view-all:hover { color: var(--dd-gold); text-decoration: none; gap: 8px; }
 
-        .dd-stat-card {
-            background: var(--dd-card);
+        /* 6-card Bento KPI Grid */
+        .dd-kpi-grid-6 {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+        @media (max-width: 1440px) { .dd-kpi-grid-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        @media (max-width: 900px) { .dd-kpi-grid-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 576px) { .dd-kpi-grid-6 { grid-template-columns: 1fr; } }
+
+        .dd-kpi-link { text-decoration: none; color: inherit; display: block; height: 100%; }
+        .dd-kpi-link:hover { text-decoration: none; }
+
+        .dd-kpi-card {
+            background: var(--dd-surface);
             border: 1px solid var(--dd-border);
-            border-radius: 14px;
-            padding: 18px 20px;
-            box-shadow: 0 4px 16px rgba(0,0,0,0.25);
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 18px;
+            padding: 18px 18px;
             height: 100%;
+            min-height: 148px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            min-height: 140px;
+            transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
         }
-        .dd-stat-card:hover {
-            border-color: var(--dd-teal);
-            box-shadow: 0 6px 24px rgba(217, 164, 65, 0.25);
-            transform: translateY(-3px);
+        .dd-kpi-card:hover {
+            background: var(--dd-surface-2);
+            border-color: var(--dd-border-strong);
+            transform: translateY(-2px);
         }
-        .dd-stat-icon {
-            width: 42px;
-            height: 42px;
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            border: 1px solid var(--dd-border);
-        }
-        .dd-stat-icon i {
-            font-size: 20px;
-        }
-        .dd-stat-value {
-            font-size: 24px;
-            font-weight: 800;
-            color: var(--dd-text);
-            line-height: 1.2;
-            margin-bottom: 2px;
-        }
-        .dd-stat-label {
-            font-size: 12.5px;
-            color: var(--dd-text-muted);
-            font-weight: 500;
-            margin-bottom: 4px;
-        }
-        .dd-stat-subtext {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 10px;
-            font-weight: 700;
-        }
+        .dd-kpi-card:hover .dd-kpi-arrow { color: var(--dd-gold-bright); transform: translate(2px, -2px); }
 
-        .dd-chart-card {
-            background: var(--dd-card);
-            border: 1px solid var(--dd-border);
-            border-radius: 18px;
-            padding: 22px 24px;
-            box-shadow: 0 4px 16px rgba(0,0,0,0.25);
-            margin-bottom: 28px;
-        }
-        .dd-chart-title {
-            font-size: 16px;
-            font-weight: 700;
-            color: var(--dd-text);
-            margin-bottom: 0;
-        }
-        .dd-chart-badge {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 10px;
-            font-weight: 700;
-            background: #102B45;
-            color: var(--dd-teal);
-            padding: 4px 10px;
-            border-radius: 8px;
-            border: 1px solid var(--dd-border);
-        }
-
-        @keyframes dd-pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.4; }
-        }
-        .dd-live-dot {
-            width: 6px;
-            height: 6px;
-            background: var(--dd-green);
-            border-radius: 50%;
-            display: inline-block;
-            animation: dd-pulse 2s ease-in-out infinite;
-        }
-
-        /* Dashboard Tables */
-        .dd-table {
-            width: 100%;
-            border-collapse: separate;
-            border-spacing: 0;
-        }
-        .dd-table thead th {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 11px;
-            font-weight: 700;
-            color: #F4C861 !important;
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-            border-bottom: 1px solid var(--dd-border) !important;
-            padding: 12px 16px;
-            background: #102B45 !important;
-        }
-        .dd-table tbody td {
-            font-size: 13px;
-            padding: 14px 16px;
-            border-bottom: 1px solid var(--dd-border) !important;
-            vertical-align: middle;
-            color: #E2E8F0 !important;
-            background: transparent;
-        }
-        .dd-table tbody tr:hover td {
-            background-color: rgba(16, 43, 69, 0.7) !important;
-            color: #FFFFFF !important;
-        }
-        .dd-table tbody tr:last-child td {
-            border-bottom: none !important;
-        }
-        .dd-owner-name {
-            color: #FFFFFF !important;
-            font-weight: 700;
-            font-size: 13.5px;
-        }
-        .dd-email-text {
-            color: #94A3B8 !important;
-            font-size: 13px;
-        }
-        .dd-date-text {
-            color: #CBD5E1 !important;
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 11.5px;
-        }
-        .dd-avatar-badge {
-            width: 34px;
-            height: 34px;
-            border-radius: 50%;
-            background: rgba(217, 164, 65, 0.15);
-            color: #F4C861;
-            border: 1px solid rgba(217, 164, 65, 0.3);
+        .dd-kpi-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
+            font-size: 18px;
+            border: 1px solid var(--dd-border);
+        }
+        .dd-kpi-icon.is-gold { color: var(--dd-gold-bright); background: var(--dd-gold-soft); border-color: var(--dd-gold-ring); }
+        .dd-kpi-icon.is-emerald { color: var(--dd-emerald); background: rgba(52, 211, 153, 0.1); border-color: rgba(52, 211, 153, 0.24); }
+        .dd-kpi-icon.is-sky { color: var(--dd-sky); background: rgba(96, 165, 250, 0.1); border-color: rgba(96, 165, 250, 0.24); }
+        .dd-kpi-icon.is-violet { color: var(--dd-violet); background: rgba(167, 139, 250, 0.1); border-color: rgba(167, 139, 250, 0.24); }
+        .dd-kpi-icon.is-cyan { color: var(--dd-cyan); background: rgba(34, 211, 238, 0.1); border-color: rgba(34, 211, 238, 0.24); }
+        .dd-kpi-arrow { color: var(--dd-text-muted); font-size: 16px; transition: all 0.2s ease; }
+
+        .dd-kpi-value {
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: -0.025em;
+            line-height: 1.15;
+            color: var(--dd-text);
+            font-variant-numeric: tabular-nums;
+            margin-bottom: 3px;
+            word-break: break-word;
+        }
+        .dd-kpi-label { font-size: 12.5px; font-weight: 500; color: var(--dd-text-muted); }
+        .dd-kpi-meta {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            font-weight: 600;
+        }
+
+        /* Panels */
+        .dd-panel {
+            background: var(--dd-surface);
+            border: 1px solid var(--dd-border);
+            border-radius: 20px;
+            padding: 22px 24px;
+            box-shadow: 0 14px 34px -26px rgba(0, 0, 0, 0.85);
+        }
+        .dd-panel-flush { padding: 0; overflow: hidden; }
+        .dd-panel-head {
+            padding: 20px 22px 16px;
+            border-bottom: 1px solid var(--dd-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .dd-panel-title { font-size: 16px; font-weight: 700; color: var(--dd-text); margin: 0; }
+        .dd-panel-sub { font-size: 12.5px; color: var(--dd-text-muted); margin: 3px 0 0; }
+        .dd-pill-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 11px;
+            border-radius: 999px;
+            background: rgba(14, 34, 56, 0.9);
+            border: 1px solid var(--dd-border);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10.5px;
+            font-weight: 600;
+            color: var(--dd-text-secondary);
+        }
+
+        /* Modern Tables */
+        .dd-table { width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; }
+        .dd-table thead th {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
             font-weight: 700;
-            font-size: 12px;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            color: var(--dd-text-muted);
+            background: rgba(14, 34, 56, 0.72);
+            border-bottom: 1px solid var(--dd-border);
+            padding: 12px 16px;
+            white-space: nowrap;
+        }
+        .dd-table tbody td {
+            padding: 13px 16px;
+            border-bottom: 1px solid var(--dd-border);
+            vertical-align: middle;
+            font-size: 13px;
+            color: var(--dd-text-secondary);
+            background: transparent;
+        }
+        .dd-table tbody tr:hover td { background: rgba(14, 34, 56, 0.62); }
+        .dd-table tbody tr:last-child td { border-bottom: none; }
+
+        .dd-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            background: var(--dd-gold-soft);
+            border: 1px solid var(--dd-gold-ring);
+            color: var(--dd-gold-bright);
+            font-size: 11.5px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             flex-shrink: 0;
+        }
+        .dd-trunc {
+            max-width: 170px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            display: inline-block;
+            vertical-align: bottom;
+        }
+        .dd-amount {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            color: var(--dd-emerald);
         }
         .dd-pay-badge {
             font-family: 'JetBrains Mono', monospace;
-            font-size: 10.5px;
+            font-size: 10px;
             font-weight: 700;
-            padding: 4px 10px;
-            border-radius: 6px;
-            background: rgba(59, 130, 246, 0.15);
+            padding: 4px 9px;
+            border-radius: 999px;
+            background: rgba(96, 165, 250, 0.14);
             color: #93C5FD;
-            border: 1px solid rgba(59, 130, 246, 0.3);
+            border: 1px solid rgba(96, 165, 250, 0.3);
         }
-        .dd-amount-text {
-            color: #4ADE80 !important;
-            font-family: 'JetBrains Mono', monospace;
-            font-weight: 700;
-            font-size: 13.5px;
+        .dd-actions { display: inline-flex; align-items: center; gap: 5px; }
+        .dd-act-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            border: 1px solid var(--dd-border);
+            background: rgba(14, 34, 56, 0.85);
+            text-decoration: none;
+            transition: all 0.16s ease;
         }
-        .dd-border-muted {
-            border-color: var(--dd-border) !important;
-        }
+        .dd-act-btn.is-view { color: var(--dd-gold-bright); }
+        .dd-act-btn.is-view:hover { background: rgba(244, 200, 97, 0.18); border-color: var(--dd-gold-bright); }
+        .dd-act-btn.is-edit { color: var(--dd-emerald); }
+        .dd-act-btn.is-edit:hover { background: rgba(52, 211, 153, 0.18); border-color: var(--dd-emerald); }
+        .dd-act-btn.is-delete { color: var(--dd-rose); }
+        .dd-act-btn.is-delete:hover { background: rgba(251, 113, 133, 0.18); border-color: var(--dd-rose); }
 
-        /* Dark Mode Overrides */
-        [data-pc-theme="dark"] .dd-welcome-banner,
-        [data-pc-theme="dark"] .dd-stat-card,
-        [data-pc-theme="dark"] .dd-chart-card {
-            background: #0B2239;
+        [data-pc-theme="dark"] .dd-panel,
+        [data-pc-theme="dark"] .dd-kpi-card {
+            background: var(--dd-surface);
             border-color: var(--dd-border);
-        }
-        [data-pc-theme="dark"] .dd-welcome-title,
-        [data-pc-theme="dark"] .dd-stat-value,
-        [data-pc-theme="dark"] .dd-chart-title {
-            color: #fff;
         }
     </style>
 @endpush
@@ -325,58 +410,38 @@
         var options = {
             chart: {
                 type: 'area',
-                height: 360,
+                height: 330,
                 fontFamily: 'Hanken Grotesk, sans-serif',
-                toolbar: { show: false }
+                toolbar: { show: false },
+                zoom: { enabled: false }
             },
             responsive: [{
                 breakpoint: 576,
-                options: {
-                    chart: { height: 260 },
-                    legend: { position: 'bottom' }
-                }
+                options: { chart: { height: 250 }, legend: { position: 'bottom' } }
             }],
-            colors: ['#D9A441', '#F4C861'],
+            colors: ['#D9A441', '#60A5FA'],
             dataLabels: { enabled: false },
             legend: {
                 show: true,
                 position: 'top',
                 horizontalAlign: 'right',
                 fontFamily: 'JetBrains Mono',
-                fontSize: '10px',
-                fontWeight: 700,
-                labels: { colors: '#8FA1B5' },
-                markers: { radius: 3 }
+                fontSize: '10.5px',
+                fontWeight: 600,
+                labels: { colors: '#CBD5E1' },
+                markers: { width: 8, height: 8, radius: 4 }
             },
-            markers: {
-                size: 3,
-                colors: ['#FFFFFF'],
-                strokeColors: ['#D9A441', '#F4C861'],
-                strokeWidth: 2,
-                shape: 'circle',
-                hover: { size: 5 }
-            },
-            stroke: {
-                width: 2.5,
-                curve: 'smooth'
-            },
+            stroke: { width: 2.5, curve: 'smooth' },
             fill: {
                 type: 'gradient',
-                gradient: {
-                    shadeIntensity: 1,
-                    type: 'vertical',
-                    inverseColors: false,
-                    opacityFrom: 0.35,
-                    opacityTo: 0.02
-                }
+                gradient: { shadeIntensity: 1, type: 'vertical', opacityFrom: 0.32, opacityTo: 0.01 }
             },
             grid: {
                 show: true,
-                borderColor: '#29435D',
+                borderColor: 'rgba(148, 179, 212, 0.12)',
                 strokeDashArray: 4,
                 xaxis: { lines: { show: false } },
-                yaxis: { lines: { show: true } },
-                padding: { left: 10, right: 10 }
+                yaxis: { lines: { show: true } }
             },
             series: [{
                 name: "{{ __('Total Users') }}",
@@ -388,258 +453,215 @@
             xaxis: {
                 categories: {!! json_encode($result['organizationByMonth']['label'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!},
                 tooltip: { enabled: false },
-                labels: {
-                    hideOverlappingLabels: true,
-                    style: {
-                        fontFamily: 'JetBrains Mono',
-                        fontSize: '10px',
-                        fontWeight: 600,
-                        colors: '#8FA1B5'
-                    }
-                },
+                labels: { style: { fontFamily: 'JetBrains Mono', fontSize: '10px', fontWeight: 600, colors: '#7F93A8' } },
                 axisBorder: { show: false },
                 axisTicks: { show: false }
             },
             yaxis: {
-                labels: {
-                    style: {
-                        fontFamily: 'JetBrains Mono',
-                        fontSize: '10px',
-                        colors: '#8FA1B5'
-                    }
-                }
+                labels: { style: { fontFamily: 'JetBrains Mono', fontSize: '10px', colors: '#7F93A8' } }
             },
-            tooltip: {
-                theme: 'dark',
-                style: { fontFamily: 'Hanken Grotesk', fontSize: '12px' }
-            }
+            tooltip: { theme: 'dark', style: { fontFamily: 'Hanken Grotesk', fontSize: '12px' } }
         };
-        var chart = new ApexCharts(document.querySelector('#users_and_payments_overview'), options);
-        chart.render();
+        if (document.querySelector('#users_and_payments_overview')) {
+            new ApexCharts(document.querySelector('#users_and_payments_overview'), options).render();
+        }
     </script>
 @endpush
 
 @section('content')
+    @php
+        $hour = (int) now()->format('H');
+        if ($hour >= 5 && $hour < 12) {
+            $greeting = __('Good morning');
+        } elseif ($hour >= 12 && $hour < 17) {
+            $greeting = __('Good afternoon');
+        } elseif ($hour >= 17 && $hour < 21) {
+            $greeting = __('Good evening');
+        } else {
+            $greeting = __('Good night');
+        }
+        $currency = getSettingsValByName('CURRENCY_SYMBOL');
+    @endphp
+
     <div class="dd-dashboard">
-        {{-- Welcome Banner --}}
-        <div class="dd-welcome-banner">
-            <div class="d-flex align-items-center justify-content-between">
-                <div class="flex-grow-1">
-                    <div class="dd-welcome-label">{{ __('SUPER ADMIN CONTROL PANEL') }}</div>
-                    <h3 class="dd-welcome-title">
-                        @php
-                            $hour = now()->format('H');
-                            if ($hour >= 5 && $hour < 12) {
-                                $greeting = __('Good morning') . ' 👋';
-                            } elseif ($hour >= 12 && $hour < 17) {
-                                $greeting = __('Good afternoon') . ' 👋';
-                            } elseif ($hour >= 17 && $hour < 21) {
-                                $greeting = __('Good evening') . ' 👋';
-                            } else {
-                                $greeting = __('Good night') . ' 👋';
-                            }
-                        @endphp
-                        {{ $greeting }}, {{ Auth::user()->name }}!
-                    </h3>
-                    <p class="dd-welcome-subtitle">{{ __('System-wide overview of tenants, subscription packages, and revenue performance') }}</p>
+        {{-- Hero Command Header --}}
+        <div class="dd-hero dd-anim">
+            <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
+                <div>
+                    <div class="dd-hero-eyebrow"><span class="dd-live-dot"></span> {{ __('Super Admin Control Center') }}</div>
+                    <h2 class="dd-hero-title">{{ $greeting }}, {{ Auth::user()->name }}</h2>
+                    <p class="dd-hero-subtitle">{{ __('System-wide overview of tenants, subscription packages, and revenue performance') }}</p>
                 </div>
-                <div class="dd-welcome-avatar d-none d-sm-flex">
-                    <i class="ti ti-shield-check"></i>
+                <div class="dd-date-pill">
+                    <i class="ti ti-calendar-event"></i> {{ now()->format('D, d M Y') }}
                 </div>
             </div>
-            <div class="dd-quick-actions">
+
+            <div class="dd-action-dock">
                 <a href="{{ route('users.index') }}" class="dd-btn-primary">
-                    <i class="ti ti-users"></i> {{ __('Manage Tenants') }}
+                    <i class="ti ti-users"></i> {{ __('Manage Shop Owners') }}
                 </a>
-                <a href="{{ route('subscriptions.index') }}" class="dd-btn-outline">
+                <a href="{{ route('subscriptions.index') }}" class="dd-btn-ghost">
                     <i class="ti ti-package"></i> {{ __('Pricing Packages') }}
                 </a>
-                <a href="{{ route('subscription.transaction') }}" class="dd-btn-outline">
+                <a href="{{ route('subscription.transaction') }}" class="dd-btn-ghost">
                     <i class="ti ti-receipt"></i> {{ __('Transactions') }}
                 </a>
-                <a href="{{ route('setting.index') }}" class="dd-btn-outline">
+                <a href="{{ route('setting.index') }}" class="dd-btn-ghost">
                     <i class="ti ti-settings"></i> {{ __('System Settings') }}
                 </a>
             </div>
         </div>
 
-        {{-- Metrics Label --}}
-        <div class="dd-section-label">{{ __('PLATFORM METRICS') }}</div>
+        {{-- Platform KPIs --}}
+        <div class="dd-section-head dd-anim dd-delay-1">
+            <span class="dd-section-label">{{ __('Platform Metrics') }}</span>
+        </div>
 
-        {{-- Stat Cards Grid --}}
-        <div class="row g-3 mb-4">
-            {{-- Total Users --}}
-            <div class="col-xl-2 col-lg-4 col-sm-6 col-12">
-                <a href="{{ route('users.index') }}" class="text-decoration-none">
-                    <div class="dd-stat-card">
-                        <div class="d-flex align-items-center justify-content-between">
-                            <div class="dd-stat-icon" style="background: var(--dd-teal-light);">
-                                <i class="ti ti-users" style="color: var(--dd-teal);"></i>
-                            </div>
-                            <span class="dd-live-dot"></span>
-                        </div>
-                        <div>
-                            <div class="dd-stat-value">{{ $result['totalOrganization'] }}</div>
-                            <div class="dd-stat-label">{{ __('Boutique Owners') }}</div>
-                            <div class="dd-stat-subtext" style="color: var(--dd-teal);">
-                                <i class="ti ti-building-store" style="font-size: 11px;"></i> {{ __('Active tenants') }}
-                            </div>
-                        </div>
-                    </div>
-                </a>
-            </div>
-
-            {{-- Total Packages --}}
-            <div class="col-xl-2 col-lg-4 col-sm-6 col-12">
-                <a href="{{ route('subscriptions.index') }}" class="text-decoration-none">
-                    <div class="dd-stat-card">
-                        <div class="d-flex align-items-center justify-content-between">
-                            <div class="dd-stat-icon" style="background: var(--dd-orange-bg);">
-                                <i class="ti ti-package" style="color: var(--dd-orange);"></i>
-                            </div>
-                            <i class="ti ti-arrow-up-right" style="color: var(--dd-orange); font-size: 18px;"></i>
-                        </div>
-                        <div>
-                            <div class="dd-stat-value">{{ $result['totalSubscription'] }}</div>
-                            <div class="dd-stat-label">{{ __('Active Packages') }}</div>
-                            <div class="dd-stat-subtext" style="color: var(--dd-orange);">
-                                <i class="ti ti-crown" style="font-size: 11px;"></i> {{ __('Plans available') }}
-                            </div>
-                        </div>
-                    </div>
-                </a>
-            </div>
-
-            {{-- Total Transactions --}}
-            <div class="col-xl-2 col-lg-4 col-sm-6 col-12">
-                <a href="{{ route('subscription.transaction') }}" class="text-decoration-none">
-                    <div class="dd-stat-card">
-                        <div class="d-flex align-items-center justify-content-between">
-                            <div class="dd-stat-icon" style="background: var(--dd-blue-bg);">
-                                <i class="ti ti-receipt" style="color: var(--dd-blue);"></i>
-                            </div>
-                            <i class="ti ti-arrow-up-right" style="color: var(--dd-blue); font-size: 18px;"></i>
-                        </div>
-                        <div>
-                            <div class="dd-stat-value">{{ $result['totalTransaction'] }}</div>
-                            <div class="dd-stat-label">{{ __('Transactions') }}</div>
-                            <div class="dd-stat-subtext" style="color: var(--dd-blue);">
-                                <i class="ti ti-history" style="font-size: 11px;"></i> {{ __('Completed billing') }}
-                            </div>
-                        </div>
-                    </div>
-                </a>
-            </div>
-
-            {{-- Total Revenue --}}
-            <div class="col-xl-2 col-lg-4 col-sm-6 col-12">
-                <a href="{{ route('subscription.transaction') }}" class="text-decoration-none">
-                    <div class="dd-stat-card">
-                        <div class="d-flex align-items-center justify-content-between">
-                            <div class="dd-stat-icon" style="background: var(--dd-green-bg);">
-                                <i class="ti ti-wallet" style="color: var(--dd-green);"></i>
-                            </div>
-                            <i class="ti ti-arrow-up-right" style="color: var(--dd-green); font-size: 18px;"></i>
-                        </div>
-                        <div>
-                            <div class="dd-stat-value">{{ getSettingsValByName('CURRENCY_SYMBOL') . number_format($result['totalIncome'], 2) }}</div>
-                            <div class="dd-stat-label">{{ __('Revenue') }}</div>
-                            <div class="dd-stat-subtext" style="color: var(--dd-green);">
-                                <i class="ti ti-trending-up" style="font-size: 11px;"></i> {{ __('Total earnings') }}
-                            </div>
-                        </div>
-                    </div>
-                </a>
-            </div>
-
-            {{-- Total Customers Platform Wide --}}
-            <div class="col-xl-2 col-lg-4 col-sm-6 col-12">
-                <div class="dd-stat-card">
+        <div class="dd-kpi-grid-6 dd-anim dd-delay-1">
+            <a href="{{ route('users.index') }}" class="dd-kpi-link">
+                <div class="dd-kpi-card">
                     <div class="d-flex align-items-center justify-content-between">
-                        <div class="dd-stat-icon" style="background: rgba(168, 85, 247, 0.15); border-color: rgba(168, 85, 247, 0.3);">
-                            <i class="ti ti-user-check" style="color: #C084FC;"></i>
-                        </div>
+                        <span class="dd-kpi-icon is-gold"><i class="ti ti-building-store"></i></span>
+                        <span class="dd-live-dot"></span>
                     </div>
-                    <div>
-                        <div class="dd-stat-value">{{ $result['totalPlatformCustomers'] }}</div>
-                        <div class="dd-stat-label">{{ __('Total Clients') }}</div>
-                        <div class="dd-stat-subtext" style="color: #C084FC;">
-                            <i class="ti ti-users" style="font-size: 11px;"></i> {{ __('Across all boutiques') }}
-                        </div>
+                    <div class="mt-3">
+                        <div class="dd-kpi-value">{{ $result['totalOrganization'] }}</div>
+                        <div class="dd-kpi-label">{{ __('Shop Owners') }}</div>
+                        <div class="dd-kpi-meta" style="color: var(--dd-gold-bright);">{{ __('Active tenants') }}</div>
                     </div>
+                </div>
+            </a>
+
+            <a href="{{ route('subscriptions.index') }}" class="dd-kpi-link">
+                <div class="dd-kpi-card">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <span class="dd-kpi-icon is-violet"><i class="ti ti-package"></i></span>
+                        <i class="ti ti-arrow-up-right dd-kpi-arrow"></i>
+                    </div>
+                    <div class="mt-3">
+                        <div class="dd-kpi-value">{{ $result['totalSubscription'] }}</div>
+                        <div class="dd-kpi-label">{{ __('Active Packages') }}</div>
+                        <div class="dd-kpi-meta" style="color: var(--dd-violet);">{{ __('Plans available') }}</div>
+                    </div>
+                </div>
+            </a>
+
+            <a href="{{ route('subscription.transaction') }}" class="dd-kpi-link">
+                <div class="dd-kpi-card">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <span class="dd-kpi-icon is-sky"><i class="ti ti-receipt"></i></span>
+                        <i class="ti ti-arrow-up-right dd-kpi-arrow"></i>
+                    </div>
+                    <div class="mt-3">
+                        <div class="dd-kpi-value">{{ $result['totalTransaction'] }}</div>
+                        <div class="dd-kpi-label">{{ __('Transactions') }}</div>
+                        <div class="dd-kpi-meta" style="color: var(--dd-sky);">{{ __('Completed billing') }}</div>
+                    </div>
+                </div>
+            </a>
+
+            <a href="{{ route('subscription.transaction') }}" class="dd-kpi-link">
+                <div class="dd-kpi-card">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <span class="dd-kpi-icon is-emerald"><i class="ti ti-wallet"></i></span>
+                        <i class="ti ti-arrow-up-right dd-kpi-arrow"></i>
+                    </div>
+                    <div class="mt-3">
+                        <div class="dd-kpi-value">{{ $currency . number_format($result['totalIncome'], 2) }}</div>
+                        <div class="dd-kpi-label">{{ __('Revenue') }}</div>
+                        <div class="dd-kpi-meta" style="color: var(--dd-emerald);">{{ __('Total earnings') }}</div>
+                    </div>
+                </div>
+            </a>
+
+            <div class="dd-kpi-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <span class="dd-kpi-icon is-violet"><i class="ti ti-user-check"></i></span>
+                </div>
+                <div class="mt-3">
+                    <div class="dd-kpi-value">{{ $result['totalPlatformCustomers'] }}</div>
+                    <div class="dd-kpi-label">{{ __('Total Clients') }}</div>
+                    <div class="dd-kpi-meta" style="color: var(--dd-violet);">{{ __('All boutiques') }}</div>
                 </div>
             </div>
 
-            {{-- Total Bespoke Orders Platform Wide --}}
-            <div class="col-xl-2 col-lg-4 col-sm-6 col-12">
-                <div class="dd-stat-card">
-                    <div class="d-flex align-items-center justify-content-between">
-                        <div class="dd-stat-icon" style="background: rgba(6, 182, 212, 0.15); border-color: rgba(6, 182, 212, 0.3);">
-                            <i class="ti ti-needle" style="color: #22D3EE;"></i>
-                        </div>
-                    </div>
-                    <div>
-                        <div class="dd-stat-value">{{ $result['totalPlatformOrders'] }}</div>
-                        <div class="dd-stat-label">{{ __('Total Orders') }}</div>
-                        <div class="dd-stat-subtext" style="color: #22D3EE;">
-                            <i class="ti ti-cut" style="font-size: 11px;"></i> {{ __('System order volume') }}
-                        </div>
-                    </div>
+            <div class="dd-kpi-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <span class="dd-kpi-icon is-cyan"><i class="ti ti-cut"></i></span>
+                </div>
+                <div class="mt-3">
+                    <div class="dd-kpi-value">{{ $result['totalPlatformOrders'] }}</div>
+                    <div class="dd-kpi-label">{{ __('Total Orders') }}</div>
+                    <div class="dd-kpi-meta" style="color: var(--dd-cyan);">{{ __('Order volume') }}</div>
                 </div>
             </div>
         </div>
 
-        {{-- Analytics Chart Card --}}
-        <div class="dd-chart-card">
-            <div class="d-flex align-items-center justify-content-between mb-3">
+        {{-- Analysis Chart --}}
+        <div class="dd-panel mb-4 dd-anim dd-delay-2">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                 <div>
-                    <h5 class="dd-chart-title">{{ __('Analysis Report') }}</h5>
-                    <p class="dd-stat-label mb-0 mt-1">{{ __('Monthly overview of user registrations and subscription payments') }}</p>
+                    <h5 class="dd-panel-title">{{ __('Analysis Report') }}</h5>
+                    <p class="dd-panel-sub">{{ __('Monthly overview of user registrations and subscription payments') }}</p>
                 </div>
-                <span class="dd-chart-badge">
-                    <span class="dd-live-dot me-1"></span> {{ __('This Year') }}
-                </span>
+                <span class="dd-pill-badge"><span class="dd-live-dot"></span> {{ __('This Year') }}</span>
             </div>
             <div id="users_and_payments_overview"></div>
         </div>
 
-        {{-- Recent Activity Tables Grid --}}
-        <div class="row g-4 mb-4">
-            {{-- Recent Owners --}}
-            <div class="col-lg-6 col-12">
-                <div class="dd-chart-card h-100 mb-0">
-                    <div class="d-flex align-items-center justify-content-between mb-3 pb-3 border-bottom dd-border-muted">
+        {{-- Recent Activity Bento Row --}}
+        <div class="row g-3 dd-anim dd-delay-3">
+            {{-- Recent Boutique Registrations with View / Edit / Delete --}}
+            <div class="col-xl-7 col-12">
+                <div class="dd-panel dd-panel-flush h-100">
+                    <div class="dd-panel-head">
                         <div>
-                            <h5 class="dd-chart-title"><i class="ti ti-building-store me-2" style="color: var(--dd-teal);"></i>{{ __('Recent Boutique Registrations') }}</h5>
-                            <p class="dd-stat-label mb-0 mt-1">{{ __('Latest shop owners onboarded to DarziDesk') }}</p>
+                            <h5 class="dd-panel-title"><i class="ti ti-building-store me-2" style="color: var(--dd-gold-bright);"></i>{{ __('Recent Boutique Registrations') }}</h5>
+                            <p class="dd-panel-sub">{{ __('Latest shop owners onboarded to DarziDesk') }}</p>
                         </div>
-                        <a href="{{ route('users.index') }}" class="dd-btn-outline" style="padding: 4px 12px; font-size: 11px;">{{ __('View All') }}</a>
+                        <a href="{{ route('users.index') }}" class="dd-view-all">{{ __('View All') }} <i class="ti ti-arrow-right"></i></a>
                     </div>
                     <div class="table-responsive">
-                        <table class="dd-table align-middle mb-0">
+                        <table class="dd-table">
                             <thead>
                                 <tr>
                                     <th>{{ __('Owner') }}</th>
                                     <th>{{ __('Email') }}</th>
                                     <th>{{ __('Joined') }}</th>
+                                    <th class="text-end">{{ __('Action') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($result['recentOwners'] as $owner)
+                                    @php $encOwnerId = encrypt($owner->id); @endphp
                                     <tr>
                                         <td>
                                             <div class="d-flex align-items-center gap-2">
-                                                <div class="dd-avatar-badge">
-                                                    {{ strtoupper(substr($owner->name, 0, 2)) }}
-                                                </div>
-                                                <div class="dd-owner-name">{{ $owner->name }}</div>
+                                                <span class="dd-avatar">{{ strtoupper(mb_substr($owner->name, 0, 2)) }}</span>
+                                                <span class="dd-trunc fw-semibold text-white" title="{{ $owner->name }}">{{ $owner->name }}</span>
                                             </div>
                                         </td>
-                                        <td class="dd-email-text">{{ $owner->email }}</td>
-                                        <td class="dd-date-text">{{ $owner->created_at->format('M d, Y') }}</td>
+                                        <td><span class="dd-trunc text-muted" title="{{ $owner->email }}">{{ $owner->email }}</span></td>
+                                        <td class="dd-mono" style="font-size: 11.5px;">{{ $owner->created_at->format('M d, Y') }}</td>
+                                        <td class="text-end">
+                                            {!! Form::open(['method' => 'DELETE', 'route' => ['users.destroy', $encOwnerId], 'class' => 'd-inline']) !!}
+                                                <div class="dd-actions">
+                                                    <a class="dd-act-btn is-view" data-bs-toggle="tooltip" title="{{ __('View') }}" href="{{ route('users.show', $encOwnerId) }}">
+                                                        <i class="ti ti-eye"></i>
+                                                    </a>
+                                                    <a class="dd-act-btn is-edit customModal" data-bs-toggle="tooltip" data-size="lg" title="{{ __('Edit') }}" href="#" data-url="{{ route('users.edit', $encOwnerId) }}" data-title="{{ __('Edit User') }}">
+                                                        <i class="ti ti-edit"></i>
+                                                    </a>
+                                                    <a class="dd-act-btn is-delete confirm_dialog" data-bs-toggle="tooltip" title="{{ __('Delete') }}" href="#">
+                                                        <i class="ti ti-trash"></i>
+                                                    </a>
+                                                </div>
+                                            {!! Form::close() !!}
+                                        </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="3" class="text-center py-4" style="color: #94A3B8;">{{ __('No recent owners registered.') }}</td></tr>
+                                    <tr><td colspan="4" class="text-center py-4 text-muted">{{ __('No recent owners registered.') }}</td></tr>
                                 @endforelse
                             </tbody>
                         </table>
@@ -647,36 +669,36 @@
                 </div>
             </div>
 
-            {{-- Recent Transactions --}}
-            <div class="col-lg-6 col-12">
-                <div class="dd-chart-card h-100 mb-0">
-                    <div class="d-flex align-items-center justify-content-between mb-3 pb-3 border-bottom dd-border-muted">
+            {{-- Recent Subscription Billing --}}
+            <div class="col-xl-5 col-12">
+                <div class="dd-panel dd-panel-flush h-100">
+                    <div class="dd-panel-head">
                         <div>
-                            <h5 class="dd-chart-title"><i class="ti ti-receipt me-2" style="color: var(--dd-green);"></i>{{ __('Recent Subscription Billing') }}</h5>
-                            <p class="dd-stat-label mb-0 mt-1">{{ __('Latest transactions processed on platform') }}</p>
+                            <h5 class="dd-panel-title"><i class="ti ti-receipt me-2" style="color: var(--dd-emerald);"></i>{{ __('Recent Subscription Billing') }}</h5>
+                            <p class="dd-panel-sub">{{ __('Latest transactions processed on platform') }}</p>
                         </div>
-                        <a href="{{ route('subscription.transaction') }}" class="dd-btn-outline" style="padding: 4px 12px; font-size: 11px;">{{ __('View All') }}</a>
+                        <a href="{{ route('subscription.transaction') }}" class="dd-view-all">{{ __('View All') }} <i class="ti ti-arrow-right"></i></a>
                     </div>
                     <div class="table-responsive">
-                        <table class="dd-table align-middle mb-0">
+                        <table class="dd-table">
                             <thead>
                                 <tr>
-                                    <th>{{ __('Boutique Owner') }}</th>
+                                    <th>{{ __('Owner') }}</th>
                                     <th>{{ __('Amount') }}</th>
-                                    <th>{{ __('Payment Method') }}</th>
+                                    <th>{{ __('Method') }}</th>
                                     <th>{{ __('Date') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($result['recentTransactions'] as $txn)
                                     <tr>
-                                        <td class="dd-owner-name">{{ $txn->user ? $txn->user->name : 'N/A' }}</td>
-                                        <td class="dd-amount-text">{{ getSettingsValByName('CURRENCY_SYMBOL') . number_format($txn->amount, 2) }}</td>
+                                        <td><span class="dd-trunc fw-semibold text-white">{{ $txn->user ? $txn->user->name : 'N/A' }}</span></td>
+                                        <td class="dd-amount">{{ $currency . number_format($txn->amount, 2) }}</td>
                                         <td><span class="dd-pay-badge">{{ $txn->payment_type ?? 'Stripe' }}</span></td>
-                                        <td class="dd-date-text">{{ $txn->created_at->format('M d, Y') }}</td>
+                                        <td class="dd-mono" style="font-size: 11.5px;">{{ $txn->created_at->format('M d, Y') }}</td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="4" class="text-center py-4" style="color: #94A3B8;">{{ __('No recent transactions recorded.') }}</td></tr>
+                                    <tr><td colspan="4" class="text-center py-4 text-muted">{{ __('No recent transactions recorded.') }}</td></tr>
                                 @endforelse
                             </tbody>
                         </table>
