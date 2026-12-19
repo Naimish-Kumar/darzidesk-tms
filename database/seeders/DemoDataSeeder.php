@@ -568,26 +568,6 @@ class DemoDataSeeder extends Seeder
                     ]
                 );
             }
-
-            // 16. System Notifications
-            $notificationsList = [
-                ['module' => 'order_trial', 'name' => "Trial Fitting Tomorrow (P{$parentId})", 'subject' => "Trial Fitting Tomorrow (P{$parentId})", 'message' => 'Trial fitting scheduled for Alexander Hamilton at 02:30 PM.'],
-                ['module' => 'stock_alert', 'name' => "Stock Low Warning (P{$parentId})", 'subject' => "Stock Low Warning (P{$parentId})", 'message' => 'Thomas Mason Cotton (White) is running low (14m remaining).'],
-                ['module' => 'new_order', 'name' => "New Custom Order (P{$parentId})", 'subject' => "New Custom Order (P{$parentId})", 'message' => 'Order created for Rohan Malhotra.'],
-            ];
-
-            foreach ($notificationsList as $notif) {
-                Notification::firstOrCreate(
-                    ['subject' => $notif['subject'], 'parent_id' => $parentId],
-                    [
-                        'module' => $notif['module'],
-                        'name' => $notif['name'],
-                        'message' => $notif['message'],
-                        'enabled_email' => 1,
-                        'parent_id' => $parentId,
-                    ]
-                );
-            }
         }
     }
 }

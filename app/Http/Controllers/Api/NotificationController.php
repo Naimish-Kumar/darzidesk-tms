@@ -71,14 +71,21 @@ class NotificationController extends Controller
     }
 
     /**
-     * A notification addressed to the current user. Broadcasts, templates and other users'
-     * notifications are never returned, so they cannot be marked or deleted from here.
+     * A notification the current user can mutate:
+     *  - any notification addressed directly to them, or
+     *  - for shop owners / super admins, an in-app broadcast belonging to their own shop
+     *    (never email/SMS templates or other shops' rows).
      */
     private function ownNotification(Request $request, $id): ?Notification
     {
-        return Notification::where('id', $id)
-            ->where('user_id', $request->user()->id)
-            ->first();
+        $user = $request->user();
+        $query = Notification::where('id', $id);
+
+        if (in_array($user->type, ['owner', 'super admin'], true)) {
+            return $query->inboxOf($user, parentId())->first();
+        }
+
+        return $query->where('user_id', $user->id)->first();
     }
 
     /**
@@ -88,9 +95,11 @@ class NotificationController extends Controller
     {
         $user = $request->user();
 
-        // Only rows addressed to this user: other users' notifications, shop broadcasts and
-        // email templates are never touched.
-        Notification::where('user_id', $user->id)->update(['is_read' => true]);
+        if (in_array($user->type, ['owner', 'super admin'], true)) {
+            Notification::inboxOf($user, parentId())->update(['is_read' => true]);
+        } else {
+            Notification::where('user_id', $user->id)->update(['is_read' => true]);
+        }
 
         return response()->json(['success' => true, 'message' => 'All notifications marked as read']);
     }
@@ -133,9 +142,11 @@ class NotificationController extends Controller
     {
         $user = $request->user();
 
-        // Only rows addressed to this user: other users' notifications, shop broadcasts and
-        // email templates are never touched.
-        Notification::where('user_id', $user->id)->delete();
+        if (in_array($user->type, ['owner', 'super admin'], true)) {
+            Notification::inboxOf($user, parentId())->delete();
+        } else {
+            Notification::where('user_id', $user->id)->delete();
+        }
 
         return response()->json(['success' => true, 'message' => 'All notifications cleared']);
     }
