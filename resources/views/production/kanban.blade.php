@@ -327,13 +327,13 @@
                                     {{-- Fabric Swatch details if present --}}
                                     @if (!empty($order->febric))
                                         <div class="mb-2">
-                                            <span class="badge" style="background: #F1F5F9; color: #475569; font-weight: 600; font-size: 11px;">
+                                            <span class="badge text-truncate d-inline-block" style="max-width: 100%; background: rgba(14, 34, 56, 0.9); color: #CBD5E1; border: 1px solid rgba(148, 179, 212, 0.2); font-weight: 600; font-size: 11px;" title="{{ $order->febric }} {{ !empty($order->febric_color) ? '(' . $order->febric_color . ')' : '' }}">
                                                 🧵 {{ $order->febric }} {{ !empty($order->febric_color) ? '(' . $order->febric_color . ')' : '' }}
                                             </span>
                                         </div>
                                     @endif
 
-                                    <hr class="my-2" style="border-color: #F1F5F9;">
+                                    <hr class="my-2" style="border-color: rgba(148, 179, 212, 0.14);">
 
                                     @php
                                         $waPhone = $order->customers->phone_number ?? '';

@@ -368,7 +368,7 @@
                     }
                 @endphp
                 <div class="product-card" data-gender="{{ $cloth->gender }}" data-title="{{ strtolower($cloth->title) }}">
-                    <img src="{{ $clothImg }}" class="product-img" alt="{{ $cloth->title }}">
+                    <img src="{{ $clothImg }}" class="product-img" alt="{{ $cloth->title }}" loading="lazy" onerror="this.onerror=null;this.src='{{ asset('assets/images/hero_tailor_atelier.jpg') }}';">
                     <div class="product-body">
                         <div>
                             <div class="d-flex justify-content-between align-items-start mb-1">

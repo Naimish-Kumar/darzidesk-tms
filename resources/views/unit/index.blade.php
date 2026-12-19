@@ -93,8 +93,9 @@
             font-family: 'JetBrains Mono', monospace;
             font-size: 12.5px;
             font-weight: 700;
-            color: #00796B;
-            background: #E6F4F1;
+            color: #F4C861;
+            background: rgba(217, 164, 65, 0.14);
+            border: 1px solid rgba(217, 164, 65, 0.34);
             padding: 6px 14px;
             border-radius: 20px;
             display: inline-flex;
@@ -104,30 +105,30 @@
         .dd-action-btn {
             width: 34px;
             height: 34px;
-            border-radius: 8px;
+            border-radius: 9px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             transition: all 0.2s ease;
             text-decoration: none;
-            border: 1px solid #E2E8F0;
-            background: #FFFFFF;
+            border: 1px solid rgba(148, 179, 212, 0.2);
+            background: rgba(14, 34, 56, 0.9);
         }
         .dd-action-edit {
-            color: #00796B;
+            color: #34D399;
         }
         .dd-action-edit:hover {
-            background: #00796B;
-            color: #FFFFFF;
-            border-color: #00796B;
+            background: rgba(52, 211, 153, 0.18);
+            color: #6EE7B7;
+            border-color: #34D399;
         }
         .dd-action-delete {
-            color: #EF4444;
+            color: #FB7185;
         }
         .dd-action-delete:hover {
-            background: #EF4444;
-            color: #FFFFFF;
-            border-color: #EF4444;
+            background: rgba(251, 113, 133, 0.18);
+            color: #FDA4AF;
+            border-color: #FB7185;
         }
     </style>
 @endpush

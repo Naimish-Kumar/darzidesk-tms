@@ -440,3 +440,125 @@ body.pc-sidebar-hide .pc-sidebar .m-header {
     justify-content: center !important;
     width: 70px !important;
 }
+
+/* ── Global Contrast & Theme Alignment (fixes white/dark leftovers) ─ */
+.pc-content .text-dark {
+    color: var(--dd-shell-text) !important;
+}
+.pc-content .text-muted {
+    color: #94A3B8 !important;
+}
+.pc-content .bg-light,
+.pc-content .bg-light-secondary {
+    background: rgba(14, 34, 56, 0.85) !important;
+    border-color: var(--dd-shell-border) !important;
+    color: var(--dd-shell-text-sec) !important;
+}
+.pc-content .bg-light-primary {
+    background: rgba(217, 164, 65, 0.16) !important;
+    color: var(--dd-shell-gold-bright) !important;
+    border: 1px solid rgba(217, 164, 65, 0.32) !important;
+}
+.pc-content .badge.bg-light,
+.pc-content .badge.bg-white {
+    background: rgba(14, 34, 56, 0.9) !important;
+    color: var(--dd-shell-text-sec) !important;
+    border: 1px solid var(--dd-shell-border) !important;
+}
+
+/* Order Kanban contrast fixes */
+.pc-content .kanban-card .customer-title {
+    color: #F8FAFC !important;
+    font-weight: 700 !important;
+}
+.pc-content .kanban-card .cloth-pill {
+    background: rgba(217, 164, 65, 0.16) !important;
+    color: #F4C861 !important;
+    border: 1px solid rgba(217, 164, 65, 0.32) !important;
+    font-weight: 600 !important;
+}
+.pc-content .kanban-card .meta-item,
+.pc-content .kanban-card .meta-item span {
+    color: #94A3B8 !important;
+}
+.pc-content .kanban-card .deadline-badge,
+.pc-content .kanban-card .badge[style*="background: #"],
+.pc-content .kanban-card .badge[style*="background:#"] {
+    background: rgba(14, 34, 56, 0.92) !important;
+    color: #CBD5E1 !important;
+    border: 1px solid var(--dd-shell-border) !important;
+}
+
+/* Production Board chips & WhatsApp button */
+.pc-content .dd-tailor-chip {
+    background: rgba(14, 34, 56, 0.9) !important;
+    color: #E2E8F0 !important;
+    border: 1px solid rgba(148, 179, 212, 0.24) !important;
+    border-radius: 999px !important;
+    padding: 3px 9px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+}
+.pc-content .dd-flow-pill {
+    background: rgba(14, 34, 56, 0.9) !important;
+    color: #CBD5E1 !important;
+    border: 1px solid var(--dd-shell-border) !important;
+}
+.pc-content a[href*="wa.me"],
+.pc-content .btn-whatsapp {
+    background: rgba(34, 197, 94, 0.14) !important;
+    color: #4ADE80 !important;
+    border: 1px solid rgba(34, 197, 94, 0.35) !important;
+    border-radius: 9px !important;
+    font-weight: 600 !important;
+}
+.pc-content a[href*="wa.me"]:hover,
+.pc-content .btn-whatsapp:hover {
+    background: rgba(34, 197, 94, 0.26) !important;
+    color: #86EFAC !important;
+}
+
+/* Modern Empty State for ALL DataTables */
+.table-card .table tbody td.dataTables_empty,
+table.dataTable tbody td.dataTables_empty {
+    padding: 56px 24px !important;
+    text-align: center !important;
+    background:
+        radial-gradient(260px 120px at 50% 0%, rgba(217, 164, 65, 0.08), transparent 70%),
+        rgba(14, 34, 56, 0.35) !important;
+    border: 1px dashed rgba(148, 179, 212, 0.22) !important;
+    border-radius: 14px !important;
+    color: #CBD5E1 !important;
+    font-size: 14.5px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.01em !important;
+}
+.table-card .table tbody td.dataTables_empty::before,
+table.dataTable tbody td.dataTables_empty::before {
+    content: "\ea52";
+    font-family: 'tabler-icons' !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 12px;
+    border-radius: 14px;
+    background: rgba(217, 164, 65, 0.12);
+    border: 1px solid rgba(217, 164, 65, 0.28);
+    color: #F4C861;
+    font-size: 22px;
+    font-weight: 400;
+}
+.table-card .table tbody td.dataTables_empty::after,
+table.dataTable tbody td.dataTables_empty::after {
+    content: "Try adjusting your search filter or create a new entry to get started.";
+    display: block;
+    margin-top: 6px;
+    font-size: 12.5px;
+    font-weight: 400;
+    color: #7F93A8;
+}
