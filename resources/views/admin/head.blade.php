@@ -66,6 +66,7 @@
 
     @stack('css-page')
     <link href="{{ asset('css/custom.css') }}?v={{ file_exists(public_path('css/custom.css')) ? filemtime(public_path('css/custom.css')) : time() }}" rel="stylesheet">
+    <link href="{{ asset('assets/css/dd-modern-shell.css') }}?v={{ file_exists(public_path('assets/css/dd-modern-shell.css')) ? filemtime(public_path('assets/css/dd-modern-shell.css')) : time() }}" rel="stylesheet">
 
 
 </head>

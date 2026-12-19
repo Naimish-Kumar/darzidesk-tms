@@ -1,0 +1,349 @@
+/* ═══════════════════════════════════════════════════════════════════
+   DarziDesk Modern Atelier Shell — Global Obsidian & Champagne Gold UI
+   Loaded last in admin/head.blade.php with automatic filemtime versioning.
+   ═══════════════════════════════════════════════════════════════════ */
+
+:root {
+    --dd-shell-bg: #040E1A;
+    --dd-shell-sidebar: #061321;
+    --dd-shell-header: rgba(6, 19, 33, 0.82);
+    --dd-shell-card: #091828;
+    --dd-shell-elevated: #0E2238;
+    --dd-shell-border: rgba(148, 179, 212, 0.14);
+    --dd-shell-gold: #D9A441;
+    --dd-shell-gold-bright: #F4C861;
+    --dd-shell-gold-soft: rgba(217, 164, 65, 0.14);
+    --dd-shell-text: #F8FAFC;
+    --dd-shell-text-sec: #CBD5E1;
+    --dd-shell-text-muted: #7F93A8;
+}
+
+/* ── Global Canvas & Typography ────────────────────────────────── */
+html, body {
+    font-family: 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    background: var(--dd-shell-bg) !important;
+    color: var(--dd-shell-text) !important;
+    -webkit-font-smoothing: antialiased;
+}
+
+.pc-container {
+    background:
+        radial-gradient(900px 420px at 85% 0%, rgba(217, 164, 65, 0.06), transparent 60%),
+        radial-gradient(700px 380px at 10% 100%, rgba(59, 130, 246, 0.05), transparent 60%),
+        var(--dd-shell-bg) !important;
+    min-height: 100vh;
+}
+
+.pc-container .pc-content {
+    padding: 20px 26px 32px !important;
+}
+
+@media (max-width: 767px) {
+    .pc-container .pc-content {
+        padding: 14px 14px 28px !important;
+    }
+}
+
+/* Refined thin scrollbars */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(148, 179, 212, 0.22); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(217, 164, 65, 0.45); }
+
+/* ── Sleek Frosted Topbar ──────────────────────────────────────── */
+.pc-header {
+    background: var(--dd-shell-header) !important;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--dd-shell-border) !important;
+    box-shadow: 0 4px 24px -16px rgba(0, 0, 0, 0.9) !important;
+    height: 68px !important;
+}
+
+.pc-header .header-wrapper {
+    padding: 0 22px !important;
+}
+
+/* Replace jarring white/pink Berry header buttons with sleek dark glass buttons */
+.pc-header .pc-head-link,
+.pc-header .pc-head-link.head-link-primary,
+.pc-header .pc-head-link.head-link-secondary {
+    background: rgba(14, 34, 56, 0.85) !important;
+    color: var(--dd-shell-text-sec) !important;
+    border: 1px solid var(--dd-shell-border) !important;
+    border-radius: 11px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    transition: all 0.18s ease !important;
+    box-shadow: none !important;
+}
+
+.pc-header .pc-head-link:hover,
+.pc-header .pc-head-link.head-link-primary:hover,
+.pc-header .pc-head-link.head-link-secondary:hover {
+    background: var(--dd-shell-gold-soft) !important;
+    border-color: rgba(217, 164, 65, 0.45) !important;
+    color: var(--dd-shell-gold-bright) !important;
+}
+
+.pc-header .pc-head-link i {
+    font-size: 18px !important;
+    color: inherit !important;
+}
+
+/* Profile pill in topbar */
+.pc-header .header-user-profile .pc-head-link {
+    background: rgba(14, 34, 56, 0.85) !important;
+    border: 1px solid var(--dd-shell-border) !important;
+    border-radius: 999px !important;
+    padding: 4px 12px 4px 5px !important;
+    height: 40px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+}
+.pc-header .header-user-profile .pc-head-link:hover {
+    background: var(--dd-shell-elevated) !important;
+    border-color: rgba(217, 164, 65, 0.45) !important;
+}
+.pc-header .header-user-profile .user-avtar {
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 50% !important;
+    border: 1.5px solid rgba(217, 164, 65, 0.6) !important;
+    margin-right: 0 !important;
+    object-fit: cover !important;
+}
+.pc-header .header-user-profile .user-name {
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: var(--dd-shell-text) !important;
+    margin: 0 !important;
+}
+
+/* Header dropdowns */
+.pc-h-dropdown.dropdown-menu {
+    background: #0B1E32 !important;
+    border: 1px solid var(--dd-shell-border) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 22px 48px -18px rgba(0, 0, 0, 0.85) !important;
+    padding: 8px !important;
+}
+.pc-h-dropdown .dropdown-item {
+    border-radius: 10px !important;
+    color: var(--dd-shell-text-sec) !important;
+    padding: 9px 12px !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+}
+.pc-h-dropdown .dropdown-item:hover {
+    background: var(--dd-shell-gold-soft) !important;
+    color: var(--dd-shell-gold-bright) !important;
+}
+
+/* ── Sleek Obsidian Sidebar ────────────────────────────────────── */
+.pc-sidebar {
+    background: var(--dd-shell-sidebar) !important;
+    border-right: 1px solid var(--dd-shell-border) !important;
+    box-shadow: none !important;
+}
+
+.pc-sidebar .m-header {
+    height: 68px !important;
+    padding: 12px 20px !important;
+    border-bottom: 1px solid var(--dd-shell-border) !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
+.pc-sidebar .navbar-content {
+    padding: 14px 10px 24px !important;
+}
+
+.pc-sidebar .pc-navbar > .pc-item {
+    margin-bottom: 3px !important;
+}
+
+.pc-sidebar .pc-navbar > .pc-item > .pc-link {
+    border-radius: 11px !important;
+    padding: 9px 13px !important;
+    font-size: 13.5px !important;
+    font-weight: 500 !important;
+    color: var(--dd-shell-text-muted) !important;
+    margin: 0 4px !important;
+    transition: all 0.16s ease !important;
+    border: 1px solid transparent !important;
+}
+
+.pc-sidebar .pc-navbar > .pc-item > .pc-link .pc-micon {
+    color: var(--dd-shell-text-muted) !important;
+    margin-right: 10px !important;
+    transition: color 0.16s ease !important;
+}
+
+.pc-sidebar .pc-navbar > .pc-item > .pc-link:hover {
+    background: rgba(14, 34, 56, 0.72) !important;
+    color: var(--dd-shell-text) !important;
+}
+
+.pc-sidebar .pc-navbar > .pc-item > .pc-link:hover .pc-micon {
+    color: var(--dd-shell-gold-bright) !important;
+}
+
+/* Refined active pill (replaces thick solid gold slab) */
+.pc-sidebar .pc-navbar > .pc-item.active > .pc-link,
+.pc-sidebar .pc-navbar > .pc-item.pc-trigger > .pc-link {
+    background: linear-gradient(90deg, rgba(217, 164, 65, 0.22) 0%, rgba(217, 164, 65, 0.06) 100%) !important;
+    color: var(--dd-shell-gold-bright) !important;
+    font-weight: 700 !important;
+    border: 1px solid rgba(217, 164, 65, 0.28) !important;
+    box-shadow: inset 3px 0 0 var(--dd-shell-gold-bright) !important;
+}
+
+.pc-sidebar .pc-navbar > .pc-item.active > .pc-link .pc-micon,
+.pc-sidebar .pc-navbar > .pc-item.pc-trigger > .pc-link .pc-micon {
+    color: var(--dd-shell-gold-bright) !important;
+}
+
+.pc-sidebar .pc-caption label {
+    font-family: 'JetBrains Mono', monospace !important;
+    font-size: 9.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.12em !important;
+    color: rgba(127, 147, 168, 0.7) !important;
+    text-transform: uppercase !important;
+}
+
+/* ── Page Header & Breadcrumbs ─────────────────────────────────── */
+.page-header {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 0 16px !important;
+    margin: 0 !important;
+}
+.page-header-title h5 {
+    font-size: 22px !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.02em !important;
+    color: var(--dd-shell-text) !important;
+    margin: 0 !important;
+}
+.breadcrumb .breadcrumb-item,
+.breadcrumb .breadcrumb-item a {
+    font-size: 12.5px !important;
+    color: var(--dd-shell-text-muted) !important;
+}
+.breadcrumb .breadcrumb-item a:hover {
+    color: var(--dd-shell-gold-bright) !important;
+}
+
+/* ── Modern Cards & Tables Across All Inner Pages ──────────────── */
+.card, .card.table-card {
+    background: var(--dd-shell-card) !important;
+    border: 1px solid var(--dd-shell-border) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 16px 38px -28px rgba(0, 0, 0, 0.9) !important;
+    color: var(--dd-shell-text) !important;
+}
+.card .card-header {
+    background: transparent !important;
+    border-bottom: 1px solid var(--dd-shell-border) !important;
+    padding: 18px 22px !important;
+}
+.card .card-header h5 {
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    color: var(--dd-shell-text) !important;
+}
+
+/* Primary & Secondary Buttons */
+.btn-secondary {
+    background: linear-gradient(135deg, var(--dd-shell-gold-bright) 0%, var(--dd-shell-gold) 100%) !important;
+    color: #061322 !important;
+    border: none !important;
+    border-radius: 10px !important;
+    font-weight: 700 !important;
+    box-shadow: 0 8px 18px -8px rgba(217, 164, 65, 0.55) !important;
+    transition: all 0.16s ease !important;
+}
+.btn-secondary:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+    color: #061322 !important;
+}
+
+/* DataTables Toolbar Buttons & Search */
+.dt-buttons .btn,
+.dataTables_wrapper .dt-buttons .btn-secondary {
+    background: rgba(14, 34, 56, 0.85) !important;
+    color: var(--dd-shell-text-sec) !important;
+    border: 1px solid var(--dd-shell-border) !important;
+    border-radius: 9px !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+    padding: 6px 12px !important;
+}
+.dt-buttons .btn:hover {
+    background: var(--dd-shell-elevated) !important;
+    border-color: rgba(217, 164, 65, 0.4) !important;
+    color: var(--dd-shell-gold-bright) !important;
+}
+
+.form-control,
+.form-select,
+.dataTables_filter input {
+    background: rgba(14, 34, 56, 0.72) !important;
+    border: 1px solid var(--dd-shell-border) !important;
+    border-radius: 10px !important;
+    color: var(--dd-shell-text) !important;
+    font-size: 13.5px !important;
+}
+.form-control:focus,
+.form-select:focus,
+.dataTables_filter input:focus {
+    border-color: var(--dd-shell-gold) !important;
+    box-shadow: 0 0 0 3px rgba(217, 164, 65, 0.16) !important;
+}
+
+/* Tables inside card-body */
+.table-card .table thead th {
+    font-family: 'JetBrains Mono', monospace !important;
+    font-size: 10.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+    color: var(--dd-shell-gold-bright) !important;
+    background: rgba(14, 34, 56, 0.78) !important;
+    border-bottom: 1px solid var(--dd-shell-border) !important;
+    padding: 13px 16px !important;
+}
+.table-card .table tbody td {
+    border-color: var(--dd-shell-border) !important;
+    color: var(--dd-shell-text-sec) !important;
+    padding: 13px 16px !important;
+    vertical-align: middle !important;
+}
+.table-card .table tbody tr:hover td {
+    background: rgba(14, 34, 56, 0.55) !important;
+}
+
+/* Modals */
+.modal-content {
+    background: #091828 !important;
+    border: 1px solid var(--dd-shell-border) !important;
+    border-radius: 18px !important;
+    color: var(--dd-shell-text) !important;
+}
+.modal-header {
+    border-bottom: 1px solid var(--dd-shell-border) !important;
+}
+.modal-title {
+    color: var(--dd-shell-text) !important;
+    font-weight: 700 !important;
+}
+.pc-footer {
+    background: transparent !important;
+    border-top: 1px solid var(--dd-shell-border) !important;
+    color: var(--dd-shell-text-muted) !important;
+}
