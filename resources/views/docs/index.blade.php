@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DarziDesk — Complete App &amp; Dashboard Handbook</title>
+    <title>DarziDesk — How to Use</title>
     <link rel="icon" type="image/png" href="{{ asset('assets/images/docs/app-icon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -315,8 +315,8 @@
                 <div>
                     <div class="brand-name">DarziDesk</div>
                     <div class="brand-tag">
-                        <span data-lang-block="en">Complete User Handbook</span>
-                        <span data-lang-block="hi">संपूर्ण उपयोगकर्ता गाइड</span>
+                        <span data-lang-block="en">How to Use</span>
+                        <span data-lang-block="hi">कैसे उपयोग करें</span>
                     </div>
                 </div>
             </a>
@@ -359,12 +359,12 @@
         <!-- HERO -->
         <section class="hero">
             <div data-lang-block="en">
-                <span class="badge">Complete App &amp; Web Handbook</span>
+                <span class="badge">How to Use DarziDesk</span>
                 <h1>Everything You Need to Run Your Tailoring Studio with DarziDesk</h1>
                 <p class="lead">A complete, plain-language guide explaining every button, screen, and workflow across the <strong>DarziDesk Mobile App</strong> (Android &amp; iOS) and the <strong>Web Dashboard</strong> (darzidesk.shop).</p>
             </div>
             <div data-lang-block="hi">
-                <span class="badge">संपूर्ण ऐप और वेब गाइड</span>
+                <span class="badge">DarziDesk का उपयोग कैसे करें</span>
                 <h1>DarziDesk के साथ अपनी सिलाई दुकान चलाने की पूरी जानकारी</h1>
                 <p class="lead"><strong>DarziDesk मोबाइल ऐप</strong> (Android व iOS) और <strong>वेब डैशबोर्ड</strong> (darzidesk.shop) के हर बटन, हर स्क्रीन और हर काम को आसान भाषा में समझें।</p>
             </div>

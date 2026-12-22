@@ -52,7 +52,8 @@ require __DIR__ . '/auth.php';
 
 Route::get('/', [HomeController::class, 'index'])->middleware(['XSS',])->name('home');
 
-// Public Product Documentation (/docs/)
+// Public How to Use Guide (/how-to-use and /docs/)
+Route::view('/how-to-use', 'docs.index')->name('how-to-use');
 Route::prefix('docs')->name('docs.')->group(function () {
     Route::view('/', 'docs.index')->name('index');
     Route::view('/workflows', 'docs.workflows')->name('workflows');

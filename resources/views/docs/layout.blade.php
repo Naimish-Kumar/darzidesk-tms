@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'Documentation') — DarziDesk Docs</title>
+    <title>@yield('title', 'How to Use') — DarziDesk How to Use</title>
     <link rel="icon" type="image/png" href="{{ asset('assets/images/docs/app-icon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -304,7 +304,7 @@
     <header class="mobile-bar">
         <div style="display:flex;align-items:center;gap:10px;">
             <img src="{{ asset('assets/images/docs/app-icon.png') }}" alt="DarziDesk" style="width:30px;height:30px;border-radius:8px;">
-            <strong style="color:var(--gold-light);">DarziDesk Docs</strong>
+            <strong style="color:var(--gold-light);">How to Use</strong>
         </div>
         <button class="menu-btn" onclick="document.getElementById('docs-sidebar').classList.toggle('open')">Menu</button>
     </header>
@@ -314,11 +314,11 @@
             <img src="{{ asset('assets/images/docs/app-icon.png') }}" alt="DarziDesk">
             <div>
                 <div class="brand-title">DarziDesk</div>
-                <div class="brand-sub">System Docs</div>
+                <div class="brand-sub">How to Use</div>
             </div>
         </a>
 
-        <div class="nav-label">Documentation</div>
+        <div class="nav-label">How to Use</div>
         <a href="{{ url('/docs') }}" class="nav-link {{ request()->is('docs') ? 'active' : '' }}">Overview &amp; Architecture</a>
         <a href="{{ url('/docs/workflows') }}" class="nav-link {{ request()->is('docs/workflows') ? 'active' : '' }}">Visual Workflows</a>
         <a href="{{ url('/docs/api') }}" class="nav-link {{ request()->is('docs/api') ? 'active' : '' }}">REST API Reference</a>
