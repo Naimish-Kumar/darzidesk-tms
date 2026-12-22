@@ -12,14 +12,18 @@ use Illuminate\Support\Str;
 class AccountController extends Controller
 {
     /**
-     * Delete (anonymise) the signed-in account. Body: password.
+     * Delete (anonymise) the signed-in account.
+     * Body: `confirmation` = "DELETE" (case-insensitive) OR legacy `password`.
      * The row is kept so the shop's orders and invoices stay consistent, but every personal
      * detail is removed, all tokens are revoked and the account can no longer sign in.
      * A shop owner's staff accounts are deactivated as well.
      */
     public function destroy(Request $request)
     {
-        $request->validate(['password' => 'required|string']);
+        $request->validate([
+            'password' => 'nullable|string',
+            'confirmation' => 'nullable|string',
+        ]);
 
         $user = $request->user();
 
@@ -27,8 +31,19 @@ class AccountController extends Controller
             return response()->json(['success' => false, 'message' => 'This account cannot be deleted from the app.'], 403);
         }
 
-        if (!Hash::check($request->password, $user->password)) {
-            return response()->json(['success' => false, 'message' => 'The password is incorrect.'], 422);
+        $confirmation = strtoupper(trim((string) $request->input('confirmation', '')));
+        $hasConfirmation = $confirmation === 'DELETE';
+
+        if (!$hasConfirmation) {
+            if (!$request->filled('password')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Please type DELETE to confirm account deletion.',
+                ], 422);
+            }
+            if (!Hash::check($request->password, $user->password)) {
+                return response()->json(['success' => false, 'message' => 'The password is incorrect.'], 422);
+            }
         }
 
         DB::transaction(function () use ($user) {
