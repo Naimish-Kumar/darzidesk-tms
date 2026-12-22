@@ -51,6 +51,14 @@ use App\Http\Controllers\InvoiceController;
 require __DIR__ . '/auth.php';
 
 Route::get('/', [HomeController::class, 'index'])->middleware(['XSS',])->name('home');
+
+// Public Product Documentation (/docs/)
+Route::prefix('docs')->name('docs.')->group(function () {
+    Route::view('/', 'docs.index')->name('index');
+    Route::view('/workflows', 'docs.workflows')->name('workflows');
+    Route::view('/api', 'docs.api')->name('api');
+    Route::view('/deployment', 'docs.deployment')->name('deployment');
+});
 // Blog Management
 Route::middleware(['auth', 'XSS', 'subscription.active'])->group(function () {
     Route::get('blogs', [App\Http\Controllers\BlogController::class, 'adminIndex'])->name('blog.admin.index');
