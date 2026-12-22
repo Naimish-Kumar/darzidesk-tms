@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DarziDesk — User Guide</title>
+    <title>DarziDesk — Complete App &amp; Dashboard Handbook</title>
     <link rel="icon" type="image/png" href="{{ asset('assets/images/docs/app-icon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,6 +21,7 @@
             --text-soft: #D8E0E8;
             --text-muted: #8FA1B5;
             --green: #10B981;
+            --amber: #F59E0B;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         html { scroll-behavior: smooth; }
@@ -28,7 +29,7 @@
             font-family: 'Hanken Grotesk', 'Noto Sans Devanagari', system-ui, sans-serif;
             background: var(--bg);
             color: var(--text);
-            line-height: 1.7;
+            line-height: 1.72;
             overflow-x: hidden;
         }
         a { color: var(--gold-light); text-decoration: none; }
@@ -38,30 +39,21 @@
             position: sticky;
             top: 0;
             z-index: 100;
-            background: rgba(3, 17, 31, 0.92);
+            background: rgba(3, 17, 31, 0.94);
             backdrop-filter: blur(14px);
             border-bottom: 1px solid var(--border);
         }
         .topbar-inner {
-            max-width: 1220px;
+            max-width: 1260px;
             margin: 0 auto;
             padding: 12px 24px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 16px;
+            gap: 14px;
         }
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-        .brand img {
-            width: 38px;
-            height: 38px;
-            border-radius: 10px;
-            border: 1px solid rgba(217, 164, 65, 0.45);
-        }
+        .brand { display: flex; align-items: center; gap: 12px; }
+        .brand img { width: 38px; height: 38px; border-radius: 10px; border: 1px solid rgba(217,164,65,0.45); }
         .brand-name { font-weight: 800; font-size: 1.15rem; color: #fff; line-height: 1.1; }
         .brand-tag { font-size: 0.72rem; font-weight: 700; color: var(--gold); letter-spacing: 0.06em; text-transform: uppercase; }
 
@@ -84,100 +76,74 @@
             cursor: pointer;
             transition: all 0.2s ease;
         }
-        .lang-btn.active {
-            background: var(--gold);
-            color: var(--bg);
-        }
+        .lang-btn.active { background: var(--gold); color: var(--bg); }
 
         .jump-bar {
-            max-width: 1220px;
+            max-width: 1260px;
             margin: 0 auto;
             padding: 0 24px 10px;
             display: flex;
-            gap: 8px;
+            gap: 7px;
             overflow-x: auto;
             scrollbar-width: none;
         }
         .jump-bar::-webkit-scrollbar { display: none; }
         .jump-pill {
             white-space: nowrap;
-            font-size: 0.82rem;
+            font-size: 0.8rem;
             font-weight: 600;
             color: var(--text-soft);
             background: var(--card);
             border: 1px solid var(--border);
-            padding: 5px 13px;
+            padding: 5px 12px;
             border-radius: 999px;
-            transition: all 0.18s ease;
+            transition: all 0.16s ease;
         }
-        .jump-pill:hover {
-            border-color: var(--gold);
-            color: var(--gold-light);
-        }
+        .jump-pill:hover { border-color: var(--gold); color: var(--gold-light); }
 
-        /* Layout */
-        .container {
-            max-width: 1140px;
-            margin: 0 auto;
-            padding: 36px 24px 80px;
-        }
-        .section {
-            margin: 56px 0;
-            scroll-margin-top: 120px;
-        }
+        /* Container & Typography */
+        .container { max-width: 1160px; margin: 0 auto; padding: 34px 24px 90px; }
+        .section { margin: 58px 0; scroll-margin-top: 125px; }
         .badge {
             display: inline-block;
             background: rgba(217, 164, 65, 0.14);
             border: 1px solid rgba(217, 164, 65, 0.45);
             color: var(--gold-light);
-            font-size: 0.74rem;
+            font-size: 0.72rem;
             font-weight: 800;
             letter-spacing: 0.08em;
             text-transform: uppercase;
-            padding: 5px 14px;
+            padding: 4px 13px;
             border-radius: 999px;
-            margin-bottom: 14px;
+            margin-bottom: 12px;
         }
-        h1 {
-            font-size: clamp(2rem, 4vw, 3rem);
-            font-weight: 800;
-            line-height: 1.15;
-            margin-bottom: 14px;
-        }
-        h2 {
-            font-size: clamp(1.5rem, 2.8vw, 2.05rem);
-            font-weight: 800;
-            color: var(--gold-light);
-            margin-bottom: 10px;
-            line-height: 1.25;
-        }
-        h3 { font-size: 1.12rem; font-weight: 700; color: #fff; margin-bottom: 6px; }
-        .lead { font-size: 1.12rem; color: var(--text-soft); max-width: 780px; }
+        h1 { font-size: clamp(2rem, 4vw, 2.95rem); font-weight: 800; line-height: 1.15; margin-bottom: 14px; }
+        h2 { font-size: clamp(1.45rem, 2.8vw, 2rem); font-weight: 800; color: var(--gold-light); margin-bottom: 10px; line-height: 1.25; }
+        h3 { font-size: 1.08rem; font-weight: 700; color: #fff; margin-bottom: 6px; }
+        p { color: var(--text-soft); }
+        .lead { font-size: 1.08rem; color: var(--text-soft); max-width: 820px; margin-bottom: 14px; }
 
-        .hero {
-            text-align: center;
-            padding: 20px 0 10px;
-        }
-        .hero .lead { margin: 0 auto 28px; }
+        .hero { text-align: center; padding: 18px 0 6px; }
+        .hero .lead { margin: 0 auto 24px; }
         .wide-img {
             width: 100%;
             border-radius: 20px;
             border: 1px solid var(--border);
             box-shadow: 0 22px 60px rgba(0, 0, 0, 0.5);
             display: block;
-            margin: 22px 0;
+            margin: 20px 0;
         }
 
-        /* Feature split */
+        /* Split Cards */
         .split {
             display: grid;
             grid-template-columns: 1.15fr 0.85fr;
-            gap: 32px;
-            align-items: center;
+            gap: 30px;
+            align-items: start;
             background: var(--card);
             border: 1px solid var(--border);
             border-radius: 22px;
-            padding: 32px;
+            padding: 30px;
             margin-top: 18px;
         }
         .split.reverse { grid-template-columns: 0.85fr 1.15fr; }
@@ -192,45 +158,57 @@
             box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
         }
 
-        .step-list { list-style: none; margin-top: 16px; display: grid; gap: 12px; }
+        /* Step lists */
+        .step-list { list-style: none; margin-top: 14px; display: grid; gap: 11px; }
         .step-item {
             display: flex;
-            gap: 14px;
+            gap: 13px;
             align-items: flex-start;
-            background: rgba(16, 43, 69, 0.55);
-            border: 1px solid rgba(41, 67, 93, 0.7);
+            background: rgba(16, 43, 69, 0.58);
+            border: 1px solid rgba(41, 67, 93, 0.72);
             border-radius: 14px;
-            padding: 13px 16px;
+            padding: 12px 15px;
         }
         .step-num {
             flex-shrink: 0;
-            width: 28px;
-            height: 28px;
+            width: 27px;
+            height: 27px;
             border-radius: 50%;
             background: var(--gold);
             color: var(--bg);
             font-weight: 800;
-            font-size: 0.86rem;
+            font-size: 0.84rem;
             display: flex;
             align-items: center;
             justify-content: center;
             margin-top: 2px;
         }
-        .step-text { color: var(--text-soft); font-size: 0.96rem; }
-        .step-text strong { color: #fff; display: block; margin-bottom: 2px; }
+        .step-text { color: var(--text-soft); font-size: 0.94rem; }
+        .step-text strong { color: #fff; display: block; margin-bottom: 2px; font-size: 0.97rem; }
 
         .tip-box {
-            margin-top: 18px;
+            margin-top: 16px;
             background: rgba(217, 164, 65, 0.1);
             border-left: 4px solid var(--gold);
             border-radius: 0 12px 12px 0;
             padding: 12px 16px;
             color: var(--text-soft);
-            font-size: 0.93rem;
+            font-size: 0.92rem;
+        }
+        .path-tag {
+            display: inline-block;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--gold-light);
+            background: var(--input);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 3px 10px;
+            margin: 6px 0 4px;
         }
 
-        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 20px; }
-        .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; margin-top: 20px; }
+        .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
         .info-card {
             background: var(--card);
             border: 1px solid var(--border);
@@ -250,7 +228,25 @@
             justify-content: center;
             margin-bottom: 12px;
         }
-        .info-card p { color: var(--text-soft); font-size: 0.95rem; }
+        .info-card p { font-size: 0.94rem; }
+        .info-card ul { margin: 10px 0 0 18px; color: var(--text-soft); font-size: 0.93rem; }
+        .info-card li { margin-bottom: 5px; }
+
+        /* Comparison / Table */
+        .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 16px; margin-top: 18px; }
+        table { width: 100%; border-collapse: collapse; background: var(--card); font-size: 0.93rem; }
+        th {
+            background: var(--input);
+            color: var(--gold-light);
+            text-align: left;
+            padding: 12px 15px;
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            border-bottom: 1px solid var(--border);
+        }
+        td { padding: 12px 15px; border-bottom: 1px solid rgba(41,67,93,0.55); color: var(--text-soft); vertical-align: top; }
+        tr:last-child td { border-bottom: none; }
 
         /* FAQ */
         details.faq {
@@ -258,45 +254,50 @@
             border: 1px solid var(--border);
             border-radius: 14px;
             padding: 16px 20px;
-            margin-bottom: 12px;
+            margin-bottom: 11px;
         }
         details.faq summary {
             cursor: pointer;
             font-weight: 700;
             color: #fff;
-            font-size: 1.02rem;
+            font-size: 1rem;
             list-style: none;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 12px;
         }
-        details.faq summary::after {
-            content: '+';
-            color: var(--gold-light);
-            font-size: 1.4rem;
-            font-weight: 700;
-        }
+        details.faq summary::after { content: '+'; color: var(--gold-light); font-size: 1.4rem; font-weight: 700; }
         details.faq[open] summary::after { content: '−'; }
-        details.faq p { color: var(--text-soft); margin-top: 10px; font-size: 0.96rem; }
+        details.faq p { margin-top: 10px; font-size: 0.95rem; }
 
-        footer {
-            border-top: 1px solid var(--border);
-            padding: 32px 24px 50px;
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-        }
         .cta-btn {
             display: inline-block;
             background: var(--gold);
             color: var(--bg);
             font-weight: 800;
-            padding: 12px 26px;
+            padding: 13px 28px;
             border-radius: 12px;
-            margin-top: 14px;
-            transition: transform 0.15s ease;
+            margin-top: 12px;
+            font-size: 1rem;
         }
-        .cta-btn:hover { transform: translateY(-1px); text-decoration: none; }
+        .cta-btn:hover { opacity: 0.94; text-decoration: none; }
+        footer {
+            border-top: 1px solid var(--border);
+            padding: 30px 24px 50px;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        /* Language toggle visibility */
+        [data-lang-block="hi"] { display: none; }
+        html[lang="hi"] [data-lang-block="en"] { display: none; }
+        html[lang="hi"] [data-lang-block="hi"] { display: block; }
+        span[data-lang-block="hi"], a[data-lang-block="hi"], strong[data-lang-block="hi"], summary[data-lang-block="hi"] { display: none; }
+        html[lang="hi"] span[data-lang-block="en"], html[lang="hi"] a[data-lang-block="en"], html[lang="hi"] strong[data-lang-block="en"], html[lang="hi"] summary[data-lang-block="en"] { display: none; }
+        html[lang="hi"] span[data-lang-block="hi"], html[lang="hi"] a[data-lang-block="hi"], html[lang="hi"] strong[data-lang-block="hi"], html[lang="hi"] summary[data-lang-block="hi"] { display: inline; }
+        html[lang="hi"] .jump-pill[data-lang-block="hi"] { display: inline-block; }
 
         @media (max-width: 860px) {
             .split, .split.reverse { grid-template-columns: 1fr; padding: 22px; }
@@ -306,13 +307,17 @@
     </style>
 </head>
 <body>
+    <!-- STICKY HEADER -->
     <header class="topbar">
         <div class="topbar-inner">
             <a href="{{ url('/') }}" class="brand">
                 <img src="{{ asset('assets/images/docs/app-icon.png') }}" alt="DarziDesk">
                 <div>
                     <div class="brand-name">DarziDesk</div>
-                    <div class="brand-tag" data-i18n="brand_tag">User Guide</div>
+                    <div class="brand-tag">
+                        <span data-lang-block="en">Complete User Handbook</span>
+                        <span data-lang-block="hi">संपूर्ण उपयोगकर्ता गाइड</span>
+                    </div>
                 </div>
             </a>
 
@@ -321,114 +326,271 @@
                 <button type="button" class="lang-btn" data-lang="hi">हिंदी</button>
             </div>
         </div>
+
         <nav class="jump-bar">
-            <a href="#start" class="jump-pill" data-i18n="nav_start">How It Works</a>
-            <a href="#dashboard" class="jump-pill" data-i18n="nav_dashboard">Dashboard</a>
-            <a href="#orders" class="jump-pill" data-i18n="nav_orders">Orders</a>
-            <a href="#measurements" class="jump-pill" data-i18n="nav_measurements">Measurements</a>
-            <a href="#payments" class="jump-pill" data-i18n="nav_payments">Bills &amp; UPI</a>
-            <a href="#karigar" class="jump-pill" data-i18n="nav_karigar">Karigar Portal</a>
-            <a href="#customers" class="jump-pill" data-i18n="nav_customers">For Customers</a>
-            <a href="#settings" class="jump-pill" data-i18n="nav_settings">Alerts &amp; Settings</a>
-            <a href="#faq" class="jump-pill" data-i18n="nav_faq">FAQs</a>
+            <a href="#getting-started" class="jump-pill" data-lang-block="en">1. Sign In</a>
+            <a href="#getting-started" class="jump-pill" data-lang-block="hi">1. लॉगिन</a>
+            <a href="#dashboard" class="jump-pill" data-lang-block="en">2. Dashboard &amp; Web</a>
+            <a href="#dashboard" class="jump-pill" data-lang-block="hi">2. डैशबोर्ड और वेब</a>
+            <a href="#customers" class="jump-pill" data-lang-block="en">3. Customers</a>
+            <a href="#customers" class="jump-pill" data-lang-block="hi">3. ग्राहक</a>
+            <a href="#measurements" class="jump-pill" data-lang-block="en">4. Measurements</a>
+            <a href="#measurements" class="jump-pill" data-lang-block="hi">4. नाप</a>
+            <a href="#orders" class="jump-pill" data-lang-block="en">5. Orders &amp; Kanban</a>
+            <a href="#orders" class="jump-pill" data-lang-block="hi">5. ऑर्डर और कैनबैन</a>
+            <a href="#payments" class="jump-pill" data-lang-block="en">6. Bills &amp; UPI</a>
+            <a href="#payments" class="jump-pill" data-lang-block="hi">6. बिल और UPI</a>
+            <a href="#inventory" class="jump-pill" data-lang-block="en">7. Expenses &amp; Stock</a>
+            <a href="#inventory" class="jump-pill" data-lang-block="hi">7. खर्च और स्टॉक</a>
+            <a href="#staff" class="jump-pill" data-lang-block="en">8. Staff &amp; Karigars</a>
+            <a href="#staff" class="jump-pill" data-lang-block="hi">8. स्टाफ और कारीगर</a>
+            <a href="#settings" class="jump-pill" data-lang-block="en">9. Settings</a>
+            <a href="#settings" class="jump-pill" data-lang-block="hi">9. सेटिंग्स</a>
+            <a href="#customers-portal" class="jump-pill" data-lang-block="en">10. Customer App</a>
+            <a href="#customers-portal" class="jump-pill" data-lang-block="hi">10. ग्राहक ऐप</a>
+            <a href="#routine" class="jump-pill" data-lang-block="en">11. Daily Routine</a>
+            <a href="#routine" class="jump-pill" data-lang-block="hi">11. रोज़ की दिनचर्या</a>
+            <a href="#faq" class="jump-pill" data-lang-block="en">12. FAQs</a>
+            <a href="#faq" class="jump-pill" data-lang-block="hi">12. सवाल-जवाब</a>
         </nav>
     </header>
 
     <main class="container">
         <!-- HERO -->
         <section class="hero">
-            <span class="badge" data-i18n="hero_badge">Simple Everyday Guide</span>
-            <h1 data-i18n="hero_title">How DarziDesk Works for Your Tailoring Shop</h1>
-            <p class="lead" data-i18n="hero_lead">No notebooks, no missed delivery dates, no confusion. Manage orders, measurements, karigars, GST bills, and UPI payments—all from one simple app and website.</p>
+            <div data-lang-block="en">
+                <span class="badge">Complete App &amp; Web Handbook</span>
+                <h1>Everything You Need to Run Your Tailoring Studio with DarziDesk</h1>
+                <p class="lead">A complete, plain-language guide explaining every button, screen, and workflow across the <strong>DarziDesk Mobile App</strong> (Android &amp; iOS) and the <strong>Web Dashboard</strong> (darzidesk.shop).</p>
+            </div>
+            <div data-lang-block="hi">
+                <span class="badge">संपूर्ण ऐप और वेब गाइड</span>
+                <h1>DarziDesk के साथ अपनी सिलाई दुकान चलाने की पूरी जानकारी</h1>
+                <p class="lead"><strong>DarziDesk मोबाइल ऐप</strong> (Android व iOS) और <strong>वेब डैशबोर्ड</strong> (darzidesk.shop) के हर बटन, हर स्क्रीन और हर काम को आसान भाषा में समझें।</p>
+            </div>
             <img src="{{ asset('assets/images/docs/feature-graphic.png') }}" alt="DarziDesk App Preview" class="wide-img">
         </section>
 
-        <!-- WHO IT'S FOR -->
-        <section class="section" id="start">
-            <span class="badge" data-i18n="roles_badge">One Connected Studio</span>
-            <h2 data-i18n="roles_title">Everyone Stays in Sync Automatically</h2>
-            <p class="lead" data-i18n="roles_lead">Whether you run the shop, stitch garments, or ordered a new outfit—DarziDesk gives each person their own simple view.</p>
-            <img src="{{ asset('assets/images/docs/workflow-roles.jpg') }}" alt="Shop Owner, Master Karigar, and Customer connected" class="wide-img">
+        <!-- OVERVIEW WORKFLOW IMAGES -->
+        <section class="section">
+            <div data-lang-block="en">
+                <span class="badge">How Everything Fits Together</span>
+                <h2>One Connected Studio in 4 Simple Steps</h2>
+                <p class="lead">No more paper registers, lost measurements, or endless customer phone calls. Everyone in your studio works from the same live information.</p>
+            </div>
+            <div data-lang-block="hi">
+                <span class="badge">सब कुछ एक साथ कैसे काम करता है</span>
+                <h2>4 आसान कदमों में पूरा जुड़ा हुआ स्टूडियो</h2>
+                <p class="lead">अब कोई कागज़ की कॉपी नहीं, कोई खोया नाप नहीं और न ही ग्राहकों के बार-बार कॉल। आपकी पूरी दुकान एक ही लाइव जानकारी से चलती है।</p>
+            </div>
+            <img src="{{ asset('assets/images/docs/workflow-roles.jpg') }}" alt="Shop Owner, Master Karigar, and Customer" class="wide-img">
+            <img src="{{ asset('assets/images/docs/workflow-4steps.jpg') }}" alt="4-step tailoring workflow" class="wide-img">
+        </section>
 
-            <div class="grid-3">
-                <div class="info-card">
-                    <div class="info-icon">🏪</div>
-                    <h3 data-i18n="role_owner_t">Shop Owner</h3>
-                    <p data-i18n="role_owner_d">See today's orders, money earned, pending dues, staff work, GST bills, and reminders in one place.</p>
-                </div>
-                <div class="info-card">
-                    <div class="info-icon">✂️</div>
-                    <h3 data-i18n="role_karigar_t">Master Karigar</h3>
-                    <p data-i18n="role_karigar_d">View assigned garments, check exact measurements, tap "Mark Done" when finished, and track earnings.</p>
-                </div>
-                <div class="info-card">
-                    <div class="info-icon">👤</div>
-                    <h3 data-i18n="role_cust_t">Customer</h3>
-                    <p data-i18n="role_cust_d">Find tailors nearby, track stitching progress live, receive WhatsApp updates, pay by UPI, and download bills.</p>
+        <!-- 1. GETTING STARTED -->
+        <section class="section" id="getting-started">
+            <div data-lang-block="en">
+                <span class="badge">Step 1 · Getting Started</span>
+                <h2>How to Sign In, Choose Your Role &amp; Switch Language</h2>
+                <p class="lead">Starting with DarziDesk takes less than one minute—no long forms or hard passwords to remember.</p>
+                <div class="grid-2">
+                    <div class="info-card">
+                        <div class="info-icon">📱</div>
+                        <h3>First Time Opening the Mobile App</h3>
+                        <ul class="step-list">
+                            <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong>Choose Who You Are</strong>On the Role Selection screen, tap <em>Shop Owner / Staff</em> if you run or work at a tailoring shop, or <em>Customer</em> if you want to browse shops and track your outfits.</div></li>
+                            <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong>Sign In Quickly</strong>Enter your 10-digit mobile number and verify the 6-digit OTP (auto-detected on Android). You can also tap <em>Continue with Google</em>, <em>Continue with Apple</em>, or use Email login.</div></li>
+                            <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong>Complete Your Profile (New Users)</strong>Enter your name and shop name once. Next time, you go straight to your Dashboard!</div></li>
+                        </ul>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">🧭</div>
+                        <h3>App Tabs &amp; Language Switch</h3>
+                        <ul>
+                            <li><strong>Shop Owner / Staff Bottom Tabs:</strong> <em>Home</em> (Dashboard) · <em>Orders</em> · <em>Measure</em> · <em>Customers</em> · <em>Profile</em> (Settings, Staff, Reports, Worker Portal, Business Settings).</li>
+                            <li><strong>Customer Bottom Tabs:</strong> <em>Discover</em> (Find Tailors) · <em>Orders</em> (Track &amp; Pay) · <em>Studio</em> (Profile, Measurements, Saved Addresses).</li>
+                            <li><strong>Switch English / हिंदी Anytime:</strong> Open <em>Profile → App Language</em> and select your preferred language. Every screen updates immediately.</li>
+                        </ul>
+                        <div class="tip-box">💡 Tip: If your shop plan expires, renew it from Subscription to keep adding orders and bills on both the app and web.</div>
+                    </div>
                 </div>
             </div>
-
-            <div style="margin-top:42px;">
-                <span class="badge" data-i18n="steps_badge">4 Simple Steps</span>
-                <h2 data-i18n="steps_title">Your Daily Order Flow in 4 Easy Steps</h2>
-                <img src="{{ asset('assets/images/docs/workflow-4steps.jpg') }}" alt="4-step tailoring workflow" class="wide-img">
+            <div data-lang-block="hi">
+                <span class="badge">कदम 1 · शुरुआत</span>
+                <h2>लॉगिन कैसे करें, अपनी भूमिका चुनें और भाषा बदलें</h2>
+                <p class="lead">DarziDesk शुरू करने में एक मिनट से भी कम समय लगता है—कोई लंबा फॉर्म या कठिन पासवर्ड याद रखने की ज़रूरत नहीं।</p>
+                <div class="grid-2">
+                    <div class="info-card">
+                        <div class="info-icon">📱</div>
+                        <h3>पहली बार मोबाइल ऐप खोलना</h3>
+                        <ul class="step-list">
+                            <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong>अपनी भूमिका चुनें</strong>दुकान चलाते या काम करते हैं तो <em>Shop Owner / Staff</em> चुनें, और कपड़े सिलवाने व ट्रैक करने के लिए <em>Customer</em> चुनें।</div></li>
+                            <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong>तुरंत लॉगिन करें</strong>अपना 10 अंकों का मोबाइल नंबर डालें और 6 अंकों का OTP सत्यापित करें। आप <em>Google</em>, <em>Apple</em> या ईमेल से भी लॉगिन कर सकते हैं।</div></li>
+                            <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong>प्रोफ़ाइल पूरी करें (नए उपयोगकर्ता)</strong>अपना नाम और दुकान का नाम एक बार डालें। अगली बार सीधे आपका डैशबोर्ड खुलेगा!</div></li>
+                        </ul>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">🧭</div>
+                        <h3>ऐप टैब और भाषा बदलना</h3>
+                        <ul>
+                            <li><strong>दुकान मालिक / स्टाफ टैब:</strong> <em>Home</em> (डैशबोर्ड) · <em>Orders</em> · <em>Measure</em> · <em>Customers</em> · <em>Profile</em> (सेटिंग्स, स्टाफ, रिपोर्ट, कारीगर पोर्टल, व्यवसाय सेटिंग्स)।</li>
+                            <li><strong>ग्राहक टैब:</strong> <em>Discover</em> (दर्ज़ी खोजें) · <em>Orders</em> (ट्रैक व भुगतान) · <em>Studio</em> (प्रोफ़ाइल, नाप, पते)।</li>
+                            <li><strong>English / हिंदी बदलें:</strong> <em>Profile → App Language</em> खोलें और अपनी भाषा चुनें।</li>
+                        </ul>
+                        <div class="tip-box">💡 सुझाव: यदि आपका प्लान समाप्त हो जाए, तो ऐप और वेब दोनों पर काम जारी रखने के लिए सब्सक्रिप्शन रिन्यू करें।</div>
+                    </div>
+                </div>
             </div>
         </section>
 
-        <!-- DASHBOARD -->
+        <!-- 2. DASHBOARD & WEB -->
         <section class="section" id="dashboard">
-            <span class="badge" data-i18n="dash_badge">Your Control Center</span>
-            <h2 data-i18n="dash_title">Understanding Your Dashboard</h2>
             <div class="split">
                 <div>
-                    <p data-i18n="dash_intro">The moment you open DarziDesk, the Dashboard shows you how your shop is doing today—no math or registers needed.</p>
-                    <ul class="step-list">
-                        <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong data-i18n="dash_s1_t">Active Orders</strong><span data-i18n="dash_s1_d">Total outfits currently being cut, stitched, or finished in your shop.</span></div></li>
-                        <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong data-i18n="dash_s2_t">Ready Today</strong><span data-i18n="dash_s2_d">Garments ready for pickup so you can remind customers before evening.</span></div></li>
-                        <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong data-i18n="dash_s3_t">Monthly Revenue &amp; Pending Dues</strong><span data-i18n="dash_s3_d">See exactly how much money came in and how much is still to be collected.</span></div></li>
-                        <li class="step-item"><div class="step-num">4</div><div class="step-text"><strong data-i18n="dash_s4_t">Weekly Revenue Chart</strong><span data-i18n="dash_s4_d">Quick visual graph showing which days your shop earned the most.</span></div></li>
-                    </ul>
-                    <div class="tip-box" data-i18n="dash_tip">💡 Tip: The same dashboard works beautifully on both your mobile phone and your computer web browser.</div>
+                    <div data-lang-block="en">
+                        <span class="badge">Step 2 · Dashboard &amp; Web Panel</span>
+                        <h2>How to Use Your Dashboard (Mobile &amp; Web)</h2>
+                        <p>Your Dashboard gives you a morning snapshot of the entire shop in 5 seconds.</p>
+                        <ul class="step-list">
+                            <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong>Active Orders</strong>Count of garments currently being cut, stitched, or finished.</div></li>
+                            <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong>Ready Today</strong>Garments waiting for pickup so you can message customers before closing time.</div></li>
+                            <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong>Monthly Revenue &amp; Pending Dues</strong>Money already collected vs. balances still pending from customers.</div></li>
+                            <li class="step-item"><div class="step-num">4</div><div class="step-text"><strong>Weekly Revenue Graph</strong>Shows which days earned the most so you can spot busy weekends and festivals.</div></li>
+                        </ul>
+                    </div>
+                    <div data-lang-block="hi">
+                        <span class="badge">कदम 2 · डैशबोर्ड और वेब पैनल</span>
+                        <h2>डैशबोर्ड का उपयोग (मोबाइल और वेब)</h2>
+                        <p>आपका डैशबोर्ड सिर्फ़ 5 सेकंड में पूरी दुकान का ताज़ा हाल दिखा देता है।</p>
+                        <ul class="step-list">
+                            <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong>सक्रिय ऑर्डर (Active Orders)</strong>अभी कितने कपड़े कटिंग, सिलाई या फिनिशिंग में चल रहे हैं।</div></li>
+                            <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong>आज तैयार (Ready Today)</strong>डिलीवरी के लिए तैयार कपड़े, ताकि शाम से पहले ग्राहकों को संदेश भेज सकें।</div></li>
+                            <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong>महीने की कमाई और बकाया</strong>कितनी राशि आ चुकी है और कितनी अभी ग्राहकों से लेनी बाकी है।</div></li>
+                            <li class="step-item"><div class="step-num">4</div><div class="step-text"><strong>साप्ताहिक कमाई ग्राफ़</strong>देखें कि सप्ताह के किन दिनों में दुकान की सबसे अच्छी कमाई हुई।</div></li>
+                        </ul>
+                    </div>
                 </div>
                 <div class="split-media">
                     <img src="{{ asset('assets/images/docs/dashboard.jpg') }}" alt="DarziDesk Dashboard">
                 </div>
             </div>
-        </section>
 
-        <!-- ORDERS -->
-        <section class="section" id="orders">
-            <span class="badge" data-i18n="ord_badge">Zero Missed Deliveries</span>
-            <h2 data-i18n="ord_title">Managing Orders &amp; WhatsApp Updates</h2>
-            <div class="split reverse">
-                <div>
-                    <p data-i18n="ord_intro">Follow every garment smoothly from the day the customer drops fabric to the moment they walk out smiling.</p>
-                    <ul class="step-list">
-                        <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong data-i18n="ord_s1_t">Search &amp; Filter Instantly</strong><span data-i18n="ord_s1_d">Find any order in seconds by name or number. Tap Pending, Ready, or Delivered to focus.</span></div></li>
-                        <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong data-i18n="ord_s2_t">Attach Fabric &amp; Reference Photos</strong><span data-i18n="ord_s2_d">Snap a photo of the cloth, design reference, fitting trial, or finished garment right inside the order.</span></div></li>
-                        <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong data-i18n="ord_s3_t">One-Tap "Ready" Actions</strong><span data-i18n="ord_s3_d">When you mark an order as Ready, DarziDesk immediately offers to send the Ready Slip on WhatsApp and add a finished photo.</span></div></li>
-                        <li class="step-item"><div class="step-num">4</div><div class="step-text"><strong data-i18n="ord_s4_t">Share PDFs &amp; Live Tracking</strong><span data-i18n="ord_s4_d">Send ready slips, invoices, receipts, and a live tracking link straight to the customer's WhatsApp.</span></div></li>
-                    </ul>
+            <div data-lang-block="en" class="grid-3">
+                <div class="info-card">
+                    <div class="info-icon">⬅️</div>
+                    <h3>Web Sidebar Menu</h3>
+                    <p>Use the left sidebar on <strong>darzidesk.shop</strong> to jump between Dashboard, Customers, Measurements, Orders, Calendar, Invoices, Expenses, Reports, Cloth Types, Tax, Staff &amp; Settings. Tap the top toggle button to collapse it into clean centered icons for more screen space.</p>
                 </div>
-                <div class="split-media">
-                    <img src="{{ asset('assets/images/docs/order-tracking.jpg') }}" alt="DarziDesk Order Tracking">
+                <div class="info-card">
+                    <div class="info-icon">📊</div>
+                    <h3>Smart Data Tables</h3>
+                    <p>Every web list includes instant <strong>Search</strong>, <strong>Excel</strong>, <strong>PDF</strong>, and <strong>Copy</strong> export buttons, <strong>Column Visibility</strong> toggles, and sticky <strong>View · Edit · Delete</strong> icons on the right so you never have to scroll blindly.</p>
+                </div>
+                <div class="info-card">
+                    <div class="info-icon">👑</div>
+                    <h3>Super Admin View</h3>
+                    <p>Platform administrators see total Shop Owners, Subscriptions, Plans, Coupons, and platform revenue—with direct View, Edit, and Delete actions for every shop owner account.</p>
+                </div>
+            </div>
+            <div data-lang-block="hi" class="grid-3">
+                <div class="info-card">
+                    <div class="info-icon">⬅️</div>
+                    <h3>वेब साइडबार मेनू</h3>
+                    <p><strong>darzidesk.shop</strong> पर बाएं साइडबार से डैशबोर्ड, ग्राहक, नाप, ऑर्डर, कैलेंडर, इनवॉइस, खर्च, रिपोर्ट, कपड़े के प्रकार, टैक्स, स्टाफ और सेटिंग्स खोलें। ऊपर के बटन से आप इसे छोटे आइकन बार में बदल सकते हैं।</p>
+                </div>
+                <div class="info-card">
+                    <div class="info-icon">📊</div>
+                    <h3>स्मार्ट टेबल और एक्सपोर्ट</h3>
+                    <p>हर वेब सूची में <strong>Search</strong>, <strong>Excel</strong>, <strong>PDF</strong>, <strong>Copy</strong> बटन, कॉलम चुनने का विकल्प और दाईं ओर साफ़ <strong>देखें · संपादित करें · हटाएं</strong> बटन मिलते हैं।</p>
+                </div>
+                <div class="info-card">
+                    <div class="info-icon">👑</div>
+                    <h3>सुपर एडमिन दृश्य</h3>
+                    <p>प्लेटफ़ॉर्म एडमिन सभी दुकान मालिक, सब्सक्रिप्शन, प्लान, कूपन और कुल कमाई देख सकते हैं तथा हर खाते को सीधे देख, बदल या हटा सकते हैं।</p>
                 </div>
             </div>
         </section>
 
-        <!-- MEASUREMENTS -->
+        <!-- 3. CUSTOMERS -->
+        <section class="section" id="customers">
+            <div data-lang-block="en">
+                <span class="badge">Step 3 · Customers</span>
+                <h2>Managing Your Customer Directory</h2>
+                <div class="grid-2">
+                    <div class="info-card">
+                        <h3>Adding a New Customer</h3>
+                        <ul class="step-list">
+                            <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong>Open Customers Tab</strong>Tap the gold <em>Add New Customer</em> button (mobile) or <em>+ Create Customer</em> (web).</div></li>
+                            <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong>Enter Contact Details</strong>Save Name, Phone/WhatsApp Number, Email (optional), Address, and GSTIN (optional, for B2B GST invoices).</div></li>
+                            <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong>Attach Reference Photos</strong>Optionally save customer profile or fitting photos directly on their card.</div></li>
+                        </ul>
+                    </div>
+                    <div class="info-card">
+                        <h3>Finding &amp; Updating Customers</h3>
+                        <ul>
+                            <li><strong>Instant Search:</strong> Type any name, phone number, or email to find a client immediately.</li>
+                            <li><strong>Full History:</strong> Tap any customer to see all their past orders, saved measurements, and invoices.</li>
+                            <li><strong>Quick Contact:</strong> Use their saved WhatsApp number to send order slips and payment links in one tap.</li>
+                            <li><strong>Edit or Delete:</strong> Update details anytime without losing past records.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div data-lang-block="hi">
+                <span class="badge">कदम 3 · ग्राहक</span>
+                <h2>अपने ग्राहकों की सूची संभालें</h2>
+                <div class="grid-2">
+                    <div class="info-card">
+                        <h3>नया ग्राहक जोड़ना</h3>
+                        <ul class="step-list">
+                            <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong>Customers टैब खोलें</strong>मोबाइल पर सुनहरा <em>Add New Customer</em> बटन या वेब पर <em>+ Create Customer</em> दबाएं।</div></li>
+                            <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong>संपर्क जानकारी भरें</strong>नाम, मोबाइल/WhatsApp नंबर, ईमेल (वैकल्पिक), पता और GSTIN (वैकल्पिक, B2B बिल के लिए) सेव करें।</div></li>
+                            <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong>फ़ोटो जोड़ें</strong>चाहें तो ग्राहक की प्रोफ़ाइल या फिटिंग फ़ोटो भी सीधे उनके कार्ड पर सेव करें।</div></li>
+                        </ul>
+                    </div>
+                    <div class="info-card">
+                        <h3>ग्राहक खोजना और अपडेट करना</h3>
+                        <ul>
+                            <li><strong>तुरंत खोजें:</strong> नाम, फोन नंबर या ईमेल लिखकर किसी भी ग्राहक को सेकंडों में खोजें।</li>
+                            <li><strong>पूरा इतिहास:</strong> किसी भी ग्राहक पर टैप करके उनके पुराने ऑर्डर, नाप और बिल देखें।</li>
+                            <li><strong>एक-टैप WhatsApp:</strong> सेव नंबर से तुरंत ऑर्डर स्लिप और पेमेंट लिंक भेजें।</li>
+                            <li><strong>अपडेट या हटाएं:</strong> पुराने रिकॉर्ड खोए बिना जानकारी कभी भी बदलें।</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. MEASUREMENTS -->
         <section class="section" id="measurements">
-            <span class="badge" data-i18n="meas_badge">No More Paper Diaries</span>
-            <h2 data-i18n="meas_title">Digital Measurement Book &amp; Photos</h2>
-            <div class="split">
+            <div class="split reverse">
                 <div>
-                    <p data-i18n="meas_intro">Never lose a customer's fit again. Every chest, shoulder, sleeve, waist, and note stays neatly saved under their name.</p>
-                    <ul class="step-list">
-                        <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong data-i18n="meas_s1_t">Clean, Easy-to-Read Cards</strong><span data-i18n="meas_s1_d">Customer name on top, garment type in gold, and every measurement clearly laid out in bold pills.</span></div></li>
-                        <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong data-i18n="meas_s2_t">Duplicate in One Tap</strong><span data-i18n="meas_s2_d">Repeat customer ordering another suit or kurta? Tap the Copy icon to reuse their saved fit in seconds.</span></div></li>
-                        <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong data-i18n="meas_s3_t">Reference &amp; Posture Photos</strong><span data-i18n="meas_s3_d">Save collar styles, pocket photos, or fitting pictures so your karigar stitches it right the first time.</span></div></li>
-                        <li class="step-item"><div class="step-num">4</div><div class="step-text"><strong data-i18n="meas_s4_t">Works Even Without Internet</strong><span data-i18n="meas_s4_d">Save measurements offline during network drops—DarziDesk syncs them automatically when you're back online.</span></div></li>
-                    </ul>
+                    <div data-lang-block="en">
+                        <span class="badge">Step 4 · Measurements</span>
+                        <h2>Digital Measurement Book &amp; Reference Photos</h2>
+                        <p>Every customer's exact fit stays saved forever—no torn pages or faded ink.</p>
+                        <ul class="step-list">
+                            <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong>Add a Measurement</strong>Tap the gold <strong>+</strong> button, pick the Customer and Cloth Type (Shirt, Bandhgala, Sherwani, Suit, Kurta, etc.), and enter each value (Chest, Shoulder, Sleeve, Waist, Length, Neck, etc.).</div></li>
+                            <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong>Search Anytime</strong>Use the top search bar to filter instantly by Customer Name, Garment Type, or Measurement ID.</div></li>
+                            <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong>Duplicate in One Tap</strong>Tap the <strong>Copy icon</strong> on any card to clone a saved measurement for a repeat order or similar garment—just tweak what changed and save!</div></li>
+                            <li class="step-item"><div class="step-num">4</div><div class="step-text"><strong>Attach Photos</strong>Tap the <strong>Gallery icon</strong> to add collar, cuff, posture, or design reference photos from camera or gallery.</div></li>
+                            <li class="step-item"><div class="step-num">5</div><div class="step-text"><strong>Works Offline Too</strong>No internet inside the workshop? Save anyway—the card shows a <em>Pending Sync</em> badge and uploads automatically when signal returns.</div></li>
+                        </ul>
+                        <div class="tip-box">💡 Swipe left on any measurement card (Shop Owner/Staff) to delete it with a safety confirmation popup.</div>
+                    </div>
+                    <div data-lang-block="hi">
+                        <span class="badge">कदम 4 · नाप</span>
+                        <h2>डिजिटल नाप पुस्तिका और रेफ़रेंस फ़ोटो</h2>
+                        <p>हर ग्राहक का सटीक नाप हमेशा के लिए सुरक्षित रहता है—अब कोई फटा पन्ना या मिटती स्याही नहीं।</p>
+                        <ul class="step-list">
+                            <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong>नया नाप जोड़ें</strong>सुनहरा <strong>+</strong> बटन दबाएं, ग्राहक व कपड़े का प्रकार चुनें और छाती, कंधा, आस्तीन, कमर, लंबाई, गला आदि भरें।</div></li>
+                            <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong>तुरंत खोजें</strong>ऊपर के सर्च बार में ग्राहक के नाम, कपड़े के प्रकार या नाप कोड से तुरंत खोजें।</div></li>
+                            <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong>एक टैप में कॉपी करें</strong>किसी भी कार्ड पर <strong>Copy आइकन</strong> दबाकर पुराना नाप दोबारा उपयोग करें—सिर्फ़ बदली हुई संख्या अपडेट करके सेव करें!</div></li>
+                            <li class="step-item"><div class="step-num">4</div><div class="step-text"><strong>फ़ोटो जोड़ें</strong><strong>Gallery आइकन</strong> दबाकर कॉलर, कफ, फिटिंग या डिज़ाइन रेफ़रेंस फ़ोटो सेव करें।</div></li>
+                            <li class="step-item"><div class="step-num">5</div><div class="step-text"><strong>ऑफ़लाइन भी काम करे</strong>इंटरनेट न होने पर भी नाप सेव होता है—सिग्नल आते ही <em>Pending Sync</em> वाला नाप अपने आप अपलोड हो जाता है।</div></li>
+                        </ul>
+                        <div class="tip-box">💡 किसी नाप को हटाने के लिए कार्ड को बाएं स्वाइप करें—हटाने से पहले पुष्टि मांगी जाएगी।</div>
+                    </div>
                 </div>
                 <div class="split-media">
                     <img src="{{ asset('assets/images/docs/measurements.jpg') }}" alt="DarziDesk Measurements">
@@ -436,19 +598,67 @@
             </div>
         </section>
 
-        <!-- PAYMENTS -->
+        <!-- 5. ORDERS & KANBAN -->
+        <section class="section" id="orders">
+            <div class="split">
+                <div>
+                    <div data-lang-block="en">
+                        <span class="badge">Step 5 · Orders &amp; Production</span>
+                        <h2>Managing Orders, Photos, WhatsApp &amp; Kanban</h2>
+                        <ul class="step-list">
+                            <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong>Create an Order</strong>Select Customer, Cloth Type, Fabric/Color, Quantity, Due Date, Price, Advance Paid, and special stitching notes.</div></li>
+                            <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong>Assign a Karigar</strong>Inside Order Detail, tap <em>Assign</em> to hand the garment to a specific tailor with due date and instructions.</div></li>
+                            <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong>Add Fabric &amp; Finished Photos</strong>Tap the <strong>Photos icon</strong> in the top bar to save Reference, Fabric, Fitting, or Finished photos with captions.</div></li>
+                            <li class="step-item"><div class="step-num">4</div><div class="step-text"><strong>One-Tap "Ready" Quick Actions</strong>When you change an order status to <em>Ready for Delivery</em>, DarziDesk pops up two instant buttons: <strong>Send Ready Slip on WhatsApp</strong> and <strong>Add Finished Photo</strong>.</div></li>
+                            <li class="step-item"><div class="step-num">5</div><div class="step-text"><strong>Share Documents &amp; Tracking</strong>Tap the <strong>Share icon</strong> to send pre-written WhatsApp messages (Confirmation / Status / Ready), printable PDFs (Ready Slip, Invoice, Receipt), and a live tracking link.</div></li>
+                        </ul>
+                        <div class="tip-box">💡 <strong>Kanban Board:</strong> Use <em>Production Kanban</em> on the web or app to drag/move orders visually across stages like <em>New Order → Cutting → Stitching → Trial → Ready</em>.</div>
+                    </div>
+                    <div data-lang-block="hi">
+                        <span class="badge">कदम 5 · ऑर्डर और प्रोडक्शन</span>
+                        <h2>ऑर्डर, फ़ोटो, WhatsApp और कैनबैन बोर्ड</h2>
+                        <ul class="step-list">
+                            <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong>नया ऑर्डर बनाएं</strong>ग्राहक, कपड़े का प्रकार, फैब्रिक/रंग, मात्रा, डिलीवरी तारीख, कीमत, एडवांस राशि और विशेष निर्देश भरें।</div></li>
+                            <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong>कारीगर को काम दें</strong>ऑर्डर विवरण में <em>Assign</em> दबाकर कपड़े को किसी खास कारीगर को निर्देश व तारीख के साथ सौंपें।</div></li>
+                            <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong>कपड़े और तैयार फ़ोटो जोड़ें</strong>ऊपर के <strong>Photos आइकन</strong> से रेफ़रेंस, कपड़ा, फिटिंग या तैयार पोशाक की फ़ोटो सेव करें।</div></li>
+                            <li class="step-item"><div class="step-num">4</div><div class="step-text"><strong>एक-टैप "Ready" विकल्प</strong>ऑर्डर को <em>Ready for Delivery</em> करते ही तुरंत दो बटन दिखते हैं: <strong>WhatsApp पर रेडी स्लिप भेजें</strong> और <strong>तैयार फ़ोटो जोड़ें</strong>।</div></li>
+                            <li class="step-item"><div class="step-num">5</div><div class="step-text"><strong>PDF और लाइव ट्रैकिंग भेजें</strong><strong>Share आइकन</strong> से तैयार WhatsApp संदेश, PDF (रेडी स्लिप, इनवॉइस, रसीद) और लाइव ट्रैकिंग लिंक भेजें।</div></li>
+                        </ul>
+                        <div class="tip-box">💡 <strong>कैनबैन बोर्ड:</strong> वेब या ऐप पर <em>Production Kanban</em> से हर ऑर्डर को <em>New Order → Cutting → Stitching → Trial → Ready</em> स्टेज में आगे बढ़ाएं।</div>
+                    </div>
+                </div>
+                <div class="split-media">
+                    <img src="{{ asset('assets/images/docs/order-tracking.jpg') }}" alt="DarziDesk Order Tracking">
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. BILLS, GST & UPI -->
         <section class="section" id="payments">
-            <span class="badge" data-i18n="pay_badge">Get Paid Faster</span>
-            <h2 data-i18n="pay_title">GST Bills, UPI QR &amp; Payment Links</h2>
             <div class="split reverse">
                 <div>
-                    <p data-i18n="pay_intro">Professional billing made effortless. Share clean GST invoices and let customers pay instantly from any UPI app.</p>
-                    <ul class="step-list">
-                        <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong data-i18n="pay_s1_t">Instant UPI QR Code</strong><span data-i18n="pay_s1_d">Open any invoice and tap the QR icon to show a ready-to-scan UPI code with the exact due amount.</span></div></li>
-                        <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong data-i18n="pay_s2_t">Shareable Payment Links</strong><span data-i18n="pay_s2_d">Create a Razorpay payment link and send it on WhatsApp—paid orders update automatically.</span></div></li>
-                        <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong data-i18n="pay_s3_t">Automatic GST &amp; Receipts</strong><span data-i18n="pay_s3_d">Add your GSTIN once in Settings. DarziDesk handles CGST/SGST/IGST, printable receipts, and monthly GSTR-1 summaries.</span></div></li>
-                    </ul>
-                    <div class="tip-box" data-i18n="pay_tip">💡 Tip: Set your shop's UPI ID in Profile → Business Settings → Payments to start accepting QR payments immediately.</div>
+                    <div data-lang-block="en">
+                        <span class="badge">Step 6 · Billing &amp; Payments</span>
+                        <h2>Invoices, GST, UPI QR &amp; Payment Links</h2>
+                        <ul class="step-list">
+                            <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong>Generate &amp; Manage Invoices</strong>Create clean itemized bills with discounts, advance deductions, and automatic balance calculation. Record cash, card, bank, or UPI payments anytime.</div></li>
+                            <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong>Collect via Instant UPI QR</strong>Inside any invoice, tap the <strong>QR Code icon</strong> in the top bar. Show the scannable QR to the customer—or tap <em>Pay via UPI</em> / <em>Copy UPI</em>.</div></li>
+                            <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong>Create Payment Links</strong>Tap <em>Create Link</em> inside the same sheet to generate a Razorpay link you can copy or share on WhatsApp. When paid, the invoice updates automatically.</div></li>
+                            <li class="step-item"><div class="step-num">4</div><div class="step-text"><strong>Automatic GST &amp; GSTR-1</strong>Add your 15-character GSTIN and State once in Settings. DarziDesk automatically calculates CGST+SGST (same state) or IGST (other state) and shows a monthly GSTR-1 preview table.</div></li>
+                            <li class="step-item"><div class="step-num">5</div><div class="step-text"><strong>Print or Share Receipts</strong>Print thermal receipts directly via the Print icon or send signed PDF invoices &amp; payment receipts.</div></li>
+                        </ul>
+                    </div>
+                    <div data-lang-block="hi">
+                        <span class="badge">कदम 6 · बिलिंग और भुगतान</span>
+                        <h2>इनवॉइस, GST, UPI QR और पेमेंट लिंक</h2>
+                        <ul class="step-list">
+                            <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong>बिल बनाएं और भुगतान दर्ज करें</strong>छूट, एडवांस कटौती और बकाया राशि के साथ साफ़ बिल बनाएं। नकद, कार्ड, बैंक या UPI भुगतान कभी भी दर्ज करें।</div></li>
+                            <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong>तुरंत UPI QR से पैसे लें</strong>किसी भी इनवॉइस में ऊपर <strong>QR आइकन</strong> दबाएं। ग्राहक को स्कैन करने वाला QR दिखाएं या <em>Pay via UPI</em> / <em>Copy UPI</em> चुनें।</div></li>
+                            <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong>पेमेंट लिंक बनाएं</strong>उसी स्क्रीन में <em>Create Link</em> दबाकर Razorpay लिंक बनाएं और WhatsApp पर भेजें। भुगतान होते ही बिल अपने आप अपडेट हो जाता है।</div></li>
+                            <li class="step-item"><div class="step-num">4</div><div class="step-text"><strong>ऑटो GST और GSTR-1</strong>सेटिंग्स में एक बार 15 अंकों का GSTIN व राज्य सेव करें। CGST/SGST या IGST अपने आप जुड़ता है और मासिक GSTR-1 सारांश दिखता है।</div></li>
+                            <li class="step-item"><div class="step-num">5</div><div class="step-text"><strong>रसीद प्रिंट या शेयर करें</strong>प्रिंट आइकन से थर्मल रसीद निकालें या PDF इनवॉइस व भुगतान रसीद ग्राहक को भेजें।</div></li>
+                        </ul>
+                    </div>
                 </div>
                 <div class="split-media">
                     <img src="{{ asset('assets/images/docs/gst-payments.jpg') }}" alt="DarziDesk GST & UPI Payments">
@@ -456,18 +666,78 @@
             </div>
         </section>
 
-        <!-- KARIGAR PORTAL -->
-        <section class="section" id="karigar">
-            <span class="badge" data-i18n="kar_badge">Simple for Your Team</span>
-            <h2 data-i18n="kar_title">Karigar Portal &amp; Earnings</h2>
+        <!-- 7. EXPENSES, INVENTORY & REPORTS -->
+        <section class="section" id="inventory">
+            <div data-lang-block="en">
+                <span class="badge">Step 7 · Shop Accounts &amp; Stock</span>
+                <h2>Expenses, Fabric Inventory, Suppliers &amp; Reports</h2>
+                <div class="grid-3">
+                    <div class="info-card">
+                        <div class="info-icon">🧵</div>
+                        <h3>Fabric &amp; Material Inventory</h3>
+                        <p>Track fabric rolls, buttons, zippers, and threads. See low-stock warnings early and record restocks so work never stops mid-order.</p>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">💸</div>
+                        <h3>Expenses &amp; Suppliers</h3>
+                        <p>Organize shop costs (rent, electricity, threads, salaries) using Categories and Sub-Categories, and keep your Supplier Directory handy.</p>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">📈</div>
+                        <h3>Financial Reports</h3>
+                        <p>Review Income, Expense, Order, and Yearly Profit &amp; Loss reports anytime to know exactly how profitable your studio is.</p>
+                    </div>
+                </div>
+            </div>
+            <div data-lang-block="hi">
+                <span class="badge">कदम 7 · हिसाब और स्टॉक</span>
+                <h2>खर्च, कपड़ा स्टॉक, सप्लायर और रिपोर्ट</h2>
+                <div class="grid-3">
+                    <div class="info-card">
+                        <div class="info-icon">🧵</div>
+                        <h3>कपड़ा और सामग्री स्टॉक</h3>
+                        <p>कपड़े, बटन, ज़िप और धागे का स्टॉक ट्रैक करें। कम स्टॉक अलर्ट समय पर पाएं ताकि काम कभी बीच में न रुके।</p>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">💸</div>
+                        <h3>खर्च और सप्लायर</h3>
+                        <p>किराया, बिजली, धागे, वेतन आदि खर्चों को कैटेगरी और सब-कैटेगरी में रखें, और सप्लायर की सूची हमेशा तैयार रखें।</p>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">📈</div>
+                        <h3>वित्तीय रिपोर्ट</h3>
+                        <p>आय, खर्च, ऑर्डर और वार्षिक लाभ-हानि (Profit &amp; Loss) रिपोर्ट कभी भी देखें और दुकान का सही मुनाफ़ा जानें।</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 8. STAFF & KARIGAR PORTAL -->
+        <section class="section" id="staff">
             <div class="split">
                 <div>
-                    <p data-i18n="kar_intro">Give your tailors and karigars a super simple screen—no confusing menus, just the garments assigned to them and their earnings.</p>
-                    <ul class="step-list">
-                        <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong data-i18n="kar_s1_t">My Tasks List</strong><span data-i18n="kar_s1_d">Switch between Pending, In Progress, and Done to see what needs stitching next.</span></div></li>
-                        <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong data-i18n="kar_s2_t">One-Tap "Mark Done"</strong><span data-i18n="kar_s2_d">Finish a garment? Tap Mark Done, add an optional note, and the owner is updated instantly.</span></div></li>
-                        <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong data-i18n="kar_s3_t">Automatic Piece-Rate Earnings</strong><span data-i18n="kar_s3_d">Owners set rates per garment &amp; stage once in Business Settings → Piece Rates. Every completed task updates the karigar's monthly total automatically.</span></div></li>
-                    </ul>
+                    <div data-lang-block="en">
+                        <span class="badge">Step 8 · Team &amp; Karigar Portal</span>
+                        <h2>Managing Staff &amp; Using the Karigar Portal</h2>
+                        <div class="path-tag">Profile → Worker Portal</div>
+                        <ul class="step-list">
+                            <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong>Add Staff &amp; Roles</strong>Add tailors, cutters, or managers and choose exactly which screens they can access (Orders, Measurements, Billing, etc.).</div></li>
+                            <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong>My Tasks (Karigar View)</strong>Switch between <em>Pending</em>, <em>In Progress</em>, and <em>Done</em> chips with live task counts. Each card shows garment type, customer first name, stage, measurement summary, instructions, and payout rate.</div></li>
+                            <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong>One-Tap "Mark Done"</strong>When stitching is finished, tap <strong>Mark Done</strong> and optionally add a short note. The task moves to Done and updates the owner immediately.</div></li>
+                            <li class="step-item"><div class="step-num">4</div><div class="step-text"><strong>My Earnings &amp; Tailor Ledger</strong>View <em>This Month</em>, <em>Net Payable</em>, <em>Advances</em>, and <em>Tasks Done</em> totals along with every itemized payout entry.</div></li>
+                        </ul>
+                    </div>
+                    <div data-lang-block="hi">
+                        <span class="badge">कदम 8 · टीम और कारीगर पोर्टल</span>
+                        <h2>स्टाफ प्रबंधन और कारीगर पोर्टल का उपयोग</h2>
+                        <div class="path-tag">Profile → Worker Portal</div>
+                        <ul class="step-list">
+                            <li class="step-item"><div class="step-num">1</div><div class="step-text"><strong>स्टाफ और रोल जोड़ें</strong>दर्ज़ी, कटर या मैनेजर जोड़ें और तय करें कि वे कौन-सी स्क्रीन देख सकते हैं।</div></li>
+                            <li class="step-item"><div class="step-num">2</div><div class="step-text"><strong>मेरे काम (कारीगर दृश्य)</strong><em>Pending</em>, <em>In Progress</em> और <em>Done</em> में गिनती के साथ काम देखें। हर कार्ड में कपड़ा, स्टेज, नाप सारांश, निर्देश और दर दिखती है।</div></li>
+                            <li class="step-item"><div class="step-num">3</div><div class="step-text"><strong>एक-टैप "Mark Done"</strong>काम पूरा होने पर <strong>Mark Done</strong> दबाएं और चाहें तो छोटा नोट जोड़ें—मालिक को तुरंत अपडेट मिल जाता है।</div></li>
+                            <li class="step-item"><div class="step-num">4</div><div class="step-text"><strong>मेरी कमाई और लेजर</strong><em>इस माह</em>, <em>कुल देय</em>, <em>एडवांस</em> और <em>पूरे काम</em> के साथ हर प्रविष्टि देखें।</div></li>
+                        </ul>
+                    </div>
                 </div>
                 <div class="split-media">
                     <img src="{{ asset('assets/images/docs/karigar-portal.jpg') }}" alt="DarziDesk Karigar Portal">
@@ -475,330 +745,267 @@
             </div>
         </section>
 
-        <!-- CUSTOMERS -->
-        <section class="section" id="customers">
-            <span class="badge" data-i18n="cust_badge">Great Customer Experience</span>
-            <h2 data-i18n="cust_title">What Your Customers Can Do</h2>
-            <div class="grid-3">
-                <div class="info-card">
-                    <div class="info-icon">🔎</div>
-                    <h3 data-i18n="cust_c1_t">Discover Your Studio</h3>
-                    <p data-i18n="cust_c1_d">Customers can browse tailoring shops, see specialties and ratings, and request fittings online.</p>
-                </div>
-                <div class="info-card">
-                    <div class="info-icon">📍</div>
-                    <h3 data-i18n="cust_c2_t">Track Orders Live</h3>
-                    <p data-i18n="cust_c2_d">No more "bhaiya suit ready hua kya?" calls—customers see every stage right on their phone or via the tracking link.</p>
-                </div>
-                <div class="info-card">
-                    <div class="info-icon">🧾</div>
-                    <h3 data-i18n="cust_c3_t">Pay &amp; Save Receipts</h3>
-                    <p data-i18n="cust_c3_d">Customers can pay via UPI QR or payment links and download their invoice &amp; payment receipt PDFs anytime.</p>
-                </div>
-            </div>
-        </section>
-
-        <!-- ALERTS, SETTINGS & PRIVACY -->
+        <!-- 9. BUSINESS SETTINGS -->
         <section class="section" id="settings">
-            <span class="badge" data-i18n="set_badge">Easy Setup &amp; Privacy</span>
-            <h2 data-i18n="set_title">Alerts, Settings &amp; Account Privacy</h2>
-            <div class="grid-2">
-                <div class="info-card">
-                    <div class="info-icon">🔔</div>
-                    <h3 data-i18n="set_c1_t">Notifications &amp; Auto Reminders</h3>
-                    <p data-i18n="set_c1_d">Receive instant alerts for orders and updates in Notification Center. Swipe left or tap × to clear any alert, and turn on automatic Ready &amp; Payment Due reminders in Business Settings.</p>
+            <div data-lang-block="en">
+                <span class="badge">Step 9 · Business Settings</span>
+                <h2>All 4 Tabs Inside Business Settings</h2>
+                <div class="path-tag">Profile → Business Settings</div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>Tab</th><th>What You Set Up Here</th><th>Why It Helps</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><strong>Payments</strong></td><td>UPI ID, Shop Payee Name, optional Razorpay Key ID, Key Secret &amp; Webhook Secret.</td><td>Turns on instant QR code payments and shareable online payment links on every invoice.</td></tr>
+                            <tr><td><strong>GST &amp; GSTR-1</strong></td><td>15-character GSTIN, State / UT selection, and monthly GSTR-1 preview table.</td><td>Automatically applies correct CGST/SGST or IGST and prepares clean monthly tax data.</td></tr>
+                            <tr><td><strong>Reminders</strong></td><td>Toggle Automated WhatsApp Reminders, Order Ready Alert, and Payment Due Reminder.</td><td>Reminds customers politely without you having to message everyone manually.</td></tr>
+                            <tr><td><strong>Piece Rates</strong></td><td>Add, Edit, or Delete payout rates per Garment Type &amp; Stage (or <em>Any</em>).</td><td>Automatically calculates karigar earnings whenever they tap <em>Mark Done</em>.</td></tr>
+                        </tbody>
+                    </table>
                 </div>
-                <div class="info-card">
-                    <div class="info-icon">⚙️</div>
-                    <h3 data-i18n="set_c2_t">Simple Sign-In &amp; Multi-Language</h3>
-                    <p data-i18n="set_c2_d">Sign in quickly with just your phone number &amp; OTP (auto-detected), Google, Apple, or Email. Switch between English and हिंदी anytime from Profile → App Language.</p>
+                <div class="grid-2" style="margin-top:20px;">
+                    <div class="info-card">
+                        <div class="info-icon">🔔</div>
+                        <h3>Notification Center</h3>
+                        <p>Tap the bell icon anytime to see order alerts and shop updates. Tap the double-tick icon to <strong>Mark All Read</strong>, swipe left or tap <strong>×</strong> to delete one alert, or tap the trash icon to clear all alerts.</p>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">🛡️</div>
+                        <h3>Delete Account (No Password Needed)</h3>
+                        <p>Both Customers and Shop Owners can permanently delete their account from <strong>Profile → Delete Account</strong>. Simply type <strong>DELETE</strong> and tap the red button—no password required.</p>
+                    </div>
                 </div>
-                <div class="info-card">
-                    <div class="info-icon">🛡️</div>
-                    <h3 data-i18n="set_c3_t">Easy Account Deletion</h3>
-                    <p data-i18n="set_c3_d">Both Customers and Shop Owners can delete their account anytime from Profile → Delete Account. Simply type <strong>DELETE</strong>—no password needed.</p>
+            </div>
+            <div data-lang-block="hi">
+                <span class="badge">कदम 9 · व्यवसाय सेटिंग्स</span>
+                <h2>व्यवसाय सेटिंग्स के चारों टैब</h2>
+                <div class="path-tag">Profile → Business Settings</div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>टैब</th><th>यहाँ क्या सेट करें</th><th>इससे क्या फायदा होता है</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><strong>Payments (भुगतान)</strong></td><td>UPI आईडी, दुकान का नाम, और वैकल्पिक Razorpay Key / Secret।</td><td>हर बिल पर तुरंत QR कोड और ऑनलाइन पेमेंट लिंक चालू हो जाते हैं।</td></tr>
+                            <tr><td><strong>GST &amp; GSTR-1</strong></td><td>15 अंकों का GSTIN, राज्य चुनें और मासिक GSTR-1 तालिका देखें।</td><td>सही CGST/SGST या IGST अपने आप जुड़ता है और मासिक टैक्स डेटा तैयार रहता है।</td></tr>
+                            <tr><td><strong>Reminders (रिमाइंडर)</strong></td><td>ऑटो WhatsApp रिमाइंडर, ऑर्डर तैयार अलर्ट और बकाया भुगतान रिमाइंडर चालू/बंद करें।</td><td>ग्राहकों को समय पर संदेश भेजने की झंझट खत्म होती है।</td></tr>
+                            <tr><td><strong>Piece Rates (पीस रेट)</strong></td><td>कपड़े और स्टेज के अनुसार कारीगर की दर जोड़ें, बदलें या हटाएं।</td><td><em>Mark Done</em> दबाते ही कारीगर की कमाई अपने आप जुड़ जाती है।</td></tr>
+                        </tbody>
+                    </table>
                 </div>
-                <div class="info-card">
-                    <div class="info-icon">💻</div>
-                    <h3 data-i18n="set_c4_t">Use on Phone or Computer</h3>
-                    <p data-i18n="set_c4_d">Everything stays synced between the Android/iOS mobile app and the web dashboard at <strong>darzidesk.shop</strong>.</p>
+                <div class="grid-2" style="margin-top:20px;">
+                    <div class="info-card">
+                        <div class="info-icon">🔔</div>
+                        <h3>नोटिफिकेशन सेंटर</h3>
+                        <p>घंटी आइकन दबाकर सभी ऑर्डर अलर्ट देखें। डबल-टिक से सभी पढ़ें, बाएं स्वाइप या <strong>×</strong> से कोई अलर्ट हटाएं, और कचरा आइकन से सभी साफ करें।</p>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">🛡️</div>
+                        <h3>खाता हटाएं (बिना पासवर्ड के)</h3>
+                        <p>ग्राहक और दुकान मालिक दोनों <strong>Profile → Delete Account</strong> से अपना खाता हटा सकते हैं। बस <strong>DELETE</strong> टाइप करें—पासवर्ड नहीं चाहिए।</p>
+                    </div>
                 </div>
             </div>
         </section>
 
-        <!-- FAQ -->
-        <section class="section" id="faq">
-            <span class="badge" data-i18n="faq_badge">Quick Help</span>
-            <h2 data-i18n="faq_title">Frequently Asked Questions</h2>
-
-            <details class="faq" open>
-                <summary data-i18n="faq1_q">Do I need to remember a password to log in?</summary>
-                <p data-i18n="faq1_a">No! You can sign in using your phone number and a quick OTP, or with Google or Apple Sign-In.</p>
-            </details>
-            <details class="faq">
-                <summary data-i18n="faq2_q">Can I use DarziDesk in Hindi?</summary>
-                <p data-i18n="faq2_a">Yes! DarziDesk supports both English and हिंदी across the app. Just open Profile → App Language to switch anytime.</p>
-            </details>
-            <details class="faq">
-                <summary data-i18n="faq3_q">What if the internet stops while I'm taking measurements?</summary>
-                <p data-i18n="faq3_a">Your measurements are saved safely on your phone and show a "Pending Sync" badge. As soon as internet returns, DarziDesk uploads them automatically.</p>
-            </details>
-            <details class="faq">
-                <summary data-i18n="faq4_q">How do I start accepting UPI QR payments?</summary>
-                <p data-i18n="faq4_a">Go to Profile → Business Settings → Payments, enter your UPI ID and Shop Name, and tap Save. Every invoice will then show a scannable QR code.</p>
-            </details>
-            <details class="faq">
-                <summary data-i18n="faq5_q">How do I delete my account?</summary>
-                <p data-i18n="faq5_a">Open Profile → Delete Account, type DELETE in the box, and tap Permanently Delete Account. No password is required.</p>
-            </details>
+        <!-- 10. CUSTOMER PORTAL -->
+        <section class="section" id="customers-portal">
+            <div data-lang-block="en">
+                <span class="badge">Step 10 · Customer Experience</span>
+                <h2>How Customers Use DarziDesk</h2>
+                <div class="grid-3">
+                    <div class="info-card">
+                        <div class="info-icon">🔎</div>
+                        <h3>Browse &amp; Discover</h3>
+                        <p>Find tailoring studios by specialty and rating, view services, and book fittings online from the <em>Discover</em> tab.</p>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">📍</div>
+                        <h3>Live Order Tracking</h3>
+                        <p>Open any order (or tap the WhatsApp tracking link) to see real-time stitching progress from Cutting to Ready for Pickup.</p>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">🧾</div>
+                        <h3>Pay &amp; Download PDFs</h3>
+                        <p>Right inside Order Detail, customers can tap the <strong>QR icon</strong> to pay via UPI / payment link and the <strong>Share icon</strong> to open their invoice &amp; receipt PDFs.</p>
+                    </div>
+                </div>
+            </div>
+            <div data-lang-block="hi">
+                <span class="badge">कदम 10 · ग्राहक अनुभव</span>
+                <h2>ग्राहक DarziDesk का उपयोग कैसे करते हैं</h2>
+                <div class="grid-3">
+                    <div class="info-card">
+                        <div class="info-icon">🔎</div>
+                        <h3>दर्ज़ी खोजें और बुक करें</h3>
+                        <p><em>Discover</em> टैब में रेटिंग और विशेषता के अनुसार सिलाई स्टूडियो देखें और ऑनलाइन फिटिंग बुक करें।</p>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">📍</div>
+                        <h3>लाइव ऑर्डर ट्रैकिंग</h3>
+                        <p>कोई भी ऑर्डर खोलकर या WhatsApp लिंक दबाकर कटिंग से लेकर डिलीवरी तक लाइव स्थिति देखें।</p>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">🧾</div>
+                        <h3>भुगतान और PDF रसीद</h3>
+                        <p>ऑर्डर विवरण में <strong>QR आइकन</strong> से UPI भुगतान करें और <strong>Share आइकन</strong> से इनवॉइस व रसीद PDF डाउनलोड करें।</p>
+                    </div>
+                </div>
+            </div>
         </section>
 
-        <section style="text-align:center;margin-top:50px;">
-            <a href="{{ url('/login') }}" class="cta-btn" data-i18n="footer_cta">Open DarziDesk Studio</a>
+        <!-- 11. DAILY ROUTINE -->
+        <section class="section" id="routine">
+            <div data-lang-block="en">
+                <span class="badge">Step 11 · Best Practices</span>
+                <h2>Simple Daily Routine for Your Shop</h2>
+                <div class="grid-3">
+                    <div class="info-card">
+                        <div class="info-icon">🌅</div>
+                        <h3>Morning (2 mins)</h3>
+                        <ul>
+                            <li>Check <strong>Dashboard → Active Orders</strong> &amp; <strong>Ready Today</strong>.</li>
+                            <li>Assign any new garments to karigars.</li>
+                            <li>Check low-stock fabric alerts.</li>
+                        </ul>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">☀️</div>
+                        <h3>During the Day</h3>
+                        <ul>
+                            <li>Save new measurements with reference photos (works offline too!).</li>
+                            <li>Tap <strong>Mark Ready</strong> when finished and send the WhatsApp Ready Slip.</li>
+                            <li>Collect balance payments using the <strong>UPI QR</strong> code.</li>
+                        </ul>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">🌙</div>
+                        <h3>Evening (3 mins)</h3>
+                        <ul>
+                            <li>Record daily shop expenses.</li>
+                            <li>Check karigar completed tasks in <strong>Worker Portal</strong> / Ledger.</li>
+                            <li>Glance at <strong>Pending Dues</strong> and send quick payment links.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div data-lang-block="hi">
+                <span class="badge">कदम 11 · बेहतरीन तरीका</span>
+                <h2>दुकान के लिए आसान रोज़ाना दिनचर्या</h2>
+                <div class="grid-3">
+                    <div class="info-card">
+                        <div class="info-icon">🌅</div>
+                        <h3>सुबह (2 मिनट)</h3>
+                        <ul>
+                            <li><strong>डैशबोर्ड</strong> पर <em>Active Orders</em> और <em>Ready Today</em> देखें।</li>
+                            <li>नए कपड़े कारीगरों को सौंपें।</li>
+                            <li>कम स्टॉक वाले कपड़ों की जांच करें।</li>
+                        </ul>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">☀️</div>
+                        <h3>दिन के दौरान</h3>
+                        <ul>
+                            <li>रेफ़रेंस फ़ोटो के साथ नए नाप सेव करें (ऑफ़लाइन भी)।</li>
+                            <li>तैयार होते ही <strong>Ready</strong> चिह्नित करें और WhatsApp स्लिप भेजें।</li>
+                            <li><strong>UPI QR</strong> से बकाया भुगतान लें।</li>
+                        </ul>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-icon">🌙</div>
+                        <h3>शाम (3 मिनट)</h3>
+                        <ul>
+                            <li>दिन के दुकान खर्च दर्ज करें।</li>
+                            <li><strong>Worker Portal</strong> / लेजर में कारीगरों का काम देखें।</li>
+                            <li><em>Pending Dues</em> जांचकर ज़रूरी पेमेंट लिंक भेजें।</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 12. FAQ -->
+        <section class="section" id="faq">
+            <div data-lang-block="en">
+                <span class="badge">Step 12 · Quick Help</span>
+                <h2>Frequently Asked Questions</h2>
+                <details class="faq" open>
+                    <summary>Do I need a password to sign in or delete my account?</summary>
+                    <p>No! Sign in using your phone number + OTP, Google, or Apple. To delete your account, just open Profile → Delete Account and type DELETE—no password needed.</p>
+                </details>
+                <details class="faq">
+                    <summary>Can I use DarziDesk in Hindi on both app and this guide?</summary>
+                    <p>Yes! On this page click <strong>हिंदी</strong> at the top right. Inside the app, go to <strong>Profile → App Language</strong>.</p>
+                </details>
+                <details class="faq">
+                    <summary>What happens if my internet stops while taking measurements?</summary>
+                    <p>Measurements are saved safely on your device with a <em>Pending Sync</em> badge and upload automatically once internet returns.</p>
+                </details>
+                <details class="faq">
+                    <summary>How do I set up UPI QR payments and Razorpay links?</summary>
+                    <p>Open <strong>Profile → Business Settings → Payments</strong>, enter your UPI ID and Shop Name (and optional Razorpay keys), and tap Save. Every invoice will then display a scannable QR code.</p>
+                </details>
+                <details class="faq">
+                    <summary>How are karigar earnings calculated?</summary>
+                    <p>Set rates once under <strong>Profile → Business Settings → Piece Rates</strong>. Whenever a karigar taps <em>Mark Done</em> on a task, the matching rate is added to their monthly earnings automatically.</p>
+                </details>
+                <details class="faq">
+                    <summary>Does my data stay synced between phone and computer?</summary>
+                    <p>Yes! Changes made in the Android/iOS app appear immediately on the web dashboard at <strong>darzidesk.shop</strong>, and vice versa.</p>
+                </details>
+            </div>
+            <div data-lang-block="hi">
+                <span class="badge">कदम 12 · त्वरित मदद</span>
+                <h2>अक्सर पूछे जाने वाले सवाल</h2>
+                <details class="faq" open>
+                    <summary>क्या लॉगिन करने या खाता हटाने के लिए पासवर्ड चाहिए?</summary>
+                    <p>नहीं! मोबाइल नंबर + OTP, Google या Apple से लॉगिन करें। खाता हटाने के लिए Profile → Delete Account में सिर्फ़ DELETE टाइप करें—पासवर्ड नहीं चाहिए।</p>
+                </details>
+                <details class="faq">
+                    <summary>क्या मैं DarziDesk और यह गाइड हिंदी में देख सकता हूँ?</summary>
+                    <p>हाँ! इस पेज पर ऊपर दाईं ओर <strong>हिंदी</strong> चुनें। ऐप में <strong>Profile → App Language</strong> से भाषा बदलें।</p>
+                </details>
+                <details class="faq">
+                    <summary>अगर नाप लेते समय इंटरनेट बंद हो जाए तो?</summary>
+                    <p>आपका नाप फोन में सुरक्षित सेव रहता है और <em>Pending Sync</em> दिखाता है। इंटरनेट आते ही यह अपने आप अपलोड हो जाता है।</p>
+                </details>
+                <details class="faq">
+                    <summary>UPI QR भुगतान और Razorpay लिंक कैसे चालू करें?</summary>
+                    <p><strong>Profile → Business Settings → Payments</strong> में अपनी UPI आईडी और दुकान का नाम (व वैकल्पिक Razorpay कुंजियाँ) सेव करें। इसके बाद हर बिल पर QR कोड दिखेगा।</p>
+                </details>
+                <details class="faq">
+                    <summary>कारीगर की कमाई कैसे जुड़ती है?</summary>
+                    <p><strong>Profile → Business Settings → Piece Rates</strong> में एक बार दर तय करें। जैसे ही कारीगर <em>Mark Done</em> दबाता है, सही राशि उनकी मासिक कमाई में अपने आप जुड़ जाती है।</p>
+                </details>
+                <details class="faq">
+                    <summary>क्या मेरा डेटा फोन और कंप्यूटर दोनों पर सिंक रहता है?</summary>
+                    <p>हाँ! Android/iOS ऐप और <strong>darzidesk.shop</strong> वेब डैशबोर्ड पर सब कुछ तुरंत सिंक रहता है।</p>
+                </details>
+            </div>
+        </section>
+
+        <section style="text-align:center;margin-top:46px;">
+            <a href="{{ url('/login') }}" class="cta-btn">
+                <span data-lang-block="en">Open DarziDesk Studio</span>
+                <span data-lang-block="hi">DarziDesk स्टूडियो खोलें</span>
+            </a>
         </section>
     </main>
 
     <footer>
-        <p data-i18n="footer_copy">© DarziDesk — Simple, modern software for tailoring studios.</p>
+        <p data-lang-block="en">© DarziDesk — Simple, modern software for tailoring studios.</p>
+        <p data-lang-block="hi">© DarziDesk — सिलाई दुकानों के लिए सरल और आधुनिक सॉफ़्टवेयर।</p>
     </footer>
 
     <script>
-        const i18n = {
-            en: {
-                brand_tag: 'User Guide',
-                nav_start: 'How It Works',
-                nav_dashboard: 'Dashboard',
-                nav_orders: 'Orders',
-                nav_measurements: 'Measurements',
-                nav_payments: 'Bills & UPI',
-                nav_karigar: 'Karigar Portal',
-                nav_customers: 'For Customers',
-                nav_settings: 'Alerts & Settings',
-                nav_faq: 'FAQs',
-                hero_badge: 'Simple Everyday Guide',
-                hero_title: 'How DarziDesk Works for Your Tailoring Shop',
-                hero_lead: 'No notebooks, no missed delivery dates, no confusion. Manage orders, measurements, karigars, GST bills, and UPI payments—all from one simple app and website.',
-                roles_badge: 'One Connected Studio',
-                roles_title: 'Everyone Stays in Sync Automatically',
-                roles_lead: 'Whether you run the shop, stitch garments, or ordered a new outfit—DarziDesk gives each person their own simple view.',
-                role_owner_t: 'Shop Owner',
-                role_owner_d: "See today's orders, money earned, pending dues, staff work, GST bills, and reminders in one place.",
-                role_karigar_t: 'Master Karigar',
-                role_karigar_d: 'View assigned garments, check exact measurements, tap "Mark Done" when finished, and track earnings.',
-                role_cust_t: 'Customer',
-                role_cust_d: 'Find tailors nearby, track stitching progress live, receive WhatsApp updates, pay by UPI, and download bills.',
-                steps_badge: '4 Simple Steps',
-                steps_title: 'Your Daily Order Flow in 4 Easy Steps',
-                dash_badge: 'Your Control Center',
-                dash_title: 'Understanding Your Dashboard',
-                dash_intro: 'The moment you open DarziDesk, the Dashboard shows you how your shop is doing today—no math or registers needed.',
-                dash_s1_t: 'Active Orders',
-                dash_s1_d: 'Total outfits currently being cut, stitched, or finished in your shop.',
-                dash_s2_t: 'Ready Today',
-                dash_s2_d: 'Garments ready for pickup so you can remind customers before evening.',
-                dash_s3_t: 'Monthly Revenue & Pending Dues',
-                dash_s3_d: 'See exactly how much money came in and how much is still to be collected.',
-                dash_s4_t: 'Weekly Revenue Chart',
-                dash_s4_d: 'Quick visual graph showing which days your shop earned the most.',
-                dash_tip: '💡 Tip: The same dashboard works beautifully on both your mobile phone and your computer web browser.',
-                ord_badge: 'Zero Missed Deliveries',
-                ord_title: 'Managing Orders & WhatsApp Updates',
-                ord_intro: 'Follow every garment smoothly from the day the customer drops fabric to the moment they walk out smiling.',
-                ord_s1_t: 'Search & Filter Instantly',
-                ord_s1_d: 'Find any order in seconds by name or number. Tap Pending, Ready, or Delivered to focus.',
-                ord_s2_t: 'Attach Fabric & Reference Photos',
-                ord_s2_d: 'Snap a photo of the cloth, design reference, fitting trial, or finished garment right inside the order.',
-                ord_s3_t: 'One-Tap "Ready" Actions',
-                ord_s3_d: 'When you mark an order as Ready, DarziDesk immediately offers to send the Ready Slip on WhatsApp and add a finished photo.',
-                ord_s4_t: 'Share PDFs & Live Tracking',
-                ord_s4_d: "Send ready slips, invoices, receipts, and a live tracking link straight to the customer's WhatsApp.",
-                meas_badge: 'No More Paper Diaries',
-                meas_title: 'Digital Measurement Book & Photos',
-                meas_intro: "Never lose a customer's fit again. Every chest, shoulder, sleeve, waist, and note stays neatly saved under their name.",
-                meas_s1_t: 'Clean, Easy-to-Read Cards',
-                meas_s1_d: 'Customer name on top, garment type in gold, and every measurement clearly laid out in bold pills.',
-                meas_s2_t: 'Duplicate in One Tap',
-                meas_s2_d: 'Repeat customer ordering another suit or kurta? Tap the Copy icon to reuse their saved fit in seconds.',
-                meas_s3_t: 'Reference & Posture Photos',
-                meas_s3_d: 'Save collar styles, pocket photos, or fitting pictures so your karigar stitches it right the first time.',
-                meas_s4_t: 'Works Even Without Internet',
-                meas_s4_d: "Save measurements offline during network drops—DarziDesk syncs them automatically when you're back online.",
-                pay_badge: 'Get Paid Faster',
-                pay_title: 'GST Bills, UPI QR & Payment Links',
-                pay_intro: 'Professional billing made effortless. Share clean GST invoices and let customers pay instantly from any UPI app.',
-                pay_s1_t: 'Instant UPI QR Code',
-                pay_s1_d: 'Open any invoice and tap the QR icon to show a ready-to-scan UPI code with the exact due amount.',
-                pay_s2_t: 'Shareable Payment Links',
-                pay_s2_d: 'Create a Razorpay payment link and send it on WhatsApp—paid orders update automatically.',
-                pay_s3_t: 'Automatic GST & Receipts',
-                pay_s3_d: 'Add your GSTIN once in Settings. DarziDesk handles CGST/SGST/IGST, printable receipts, and monthly GSTR-1 summaries.',
-                pay_tip: "💡 Tip: Set your shop's UPI ID in Profile → Business Settings → Payments to start accepting QR payments immediately.",
-                kar_badge: 'Simple for Your Team',
-                kar_title: 'Karigar Portal & Earnings',
-                kar_intro: 'Give your tailors and karigars a super simple screen—no confusing menus, just the garments assigned to them and their earnings.',
-                kar_s1_t: 'My Tasks List',
-                kar_s1_d: 'Switch between Pending, In Progress, and Done to see what needs stitching next.',
-                kar_s2_t: 'One-Tap "Mark Done"',
-                kar_s2_d: 'Finish a garment? Tap Mark Done, add an optional note, and the owner is updated instantly.',
-                kar_s3_t: 'Automatic Piece-Rate Earnings',
-                kar_s3_d: "Owners set rates per garment & stage once in Business Settings → Piece Rates. Every completed task updates the karigar's monthly total automatically.",
-                cust_badge: 'Great Customer Experience',
-                cust_title: 'What Your Customers Can Do',
-                cust_c1_t: 'Discover Your Studio',
-                cust_c1_d: 'Customers can browse tailoring shops, see specialties and ratings, and request fittings online.',
-                cust_c2_t: 'Track Orders Live',
-                cust_c2_d: 'No more status calls—customers see every stitching stage right on their phone or via the tracking link.',
-                cust_c3_t: 'Pay & Save Receipts',
-                cust_c3_d: 'Customers can pay via UPI QR or payment links and download their invoice & payment receipt PDFs anytime.',
-                set_badge: 'Easy Setup & Privacy',
-                set_title: 'Alerts, Settings & Account Privacy',
-                set_c1_t: 'Notifications & Auto Reminders',
-                set_c1_d: 'Receive instant alerts for orders and updates in Notification Center. Swipe left or tap × to clear any alert, and turn on automatic Ready & Payment Due reminders in Business Settings.',
-                set_c2_t: 'Simple Sign-In & Multi-Language',
-                set_c2_d: 'Sign in quickly with just your phone number & OTP (auto-detected), Google, Apple, or Email. Switch between English and हिंदी anytime from Profile → App Language.',
-                set_c3_t: 'Easy Account Deletion',
-                set_c3_d: 'Both Customers and Shop Owners can delete their account anytime from Profile → Delete Account. Simply type DELETE—no password needed.',
-                set_c4_t: 'Use on Phone or Computer',
-                set_c4_d: 'Everything stays synced between the Android/iOS mobile app and the web dashboard at darzidesk.shop.',
-                faq_badge: 'Quick Help',
-                faq_title: 'Frequently Asked Questions',
-                faq1_q: 'Do I need to remember a password to log in?',
-                faq1_a: 'No! You can sign in using your phone number and a quick OTP, or with Google or Apple Sign-In.',
-                faq2_q: 'Can I use DarziDesk in Hindi?',
-                faq2_a: 'Yes! DarziDesk supports both English and हिंदी across the app. Just open Profile → App Language to switch anytime.',
-                faq3_q: "What if the internet stops while I'm taking measurements?",
-                faq3_a: 'Your measurements are saved safely on your phone and show a "Pending Sync" badge. As soon as internet returns, DarziDesk uploads them automatically.',
-                faq4_q: 'How do I start accepting UPI QR payments?',
-                faq4_a: 'Go to Profile → Business Settings → Payments, enter your UPI ID and Shop Name, and tap Save. Every invoice will then show a scannable QR code.',
-                faq5_q: 'How do I delete my account?',
-                faq5_a: 'Open Profile → Delete Account, type DELETE in the box, and tap Permanently Delete Account. No password is required.',
-                footer_cta: 'Open DarziDesk Studio',
-                footer_copy: '© DarziDesk — Simple, modern software for tailoring studios.'
-            },
-            hi: {
-                brand_tag: 'उपयोगकर्ता गाइड',
-                nav_start: 'कैसे काम करता है',
-                nav_dashboard: 'डैशबोर्ड',
-                nav_orders: 'ऑर्डर',
-                nav_measurements: 'नाप',
-                nav_payments: 'बिल और UPI',
-                nav_karigar: 'कारीगर पोर्टल',
-                nav_customers: 'ग्राहकों के लिए',
-                nav_settings: 'अलर्ट और सेटिंग्स',
-                nav_faq: 'सवाल-जवाब',
-                hero_badge: 'आसान दैनिक गाइड',
-                hero_title: 'DarziDesk आपकी सिलाई दुकान के लिए कैसे काम करता है',
-                hero_lead: 'अब कोई डायरी नहीं, कोई छूटी हुई डिलीवरी नहीं, कोई उलझन नहीं। ऑर्डर, नाप, कारीगर, GST बिल और UPI भुगतान—सब कुछ एक ही आसान ऐप और वेबसाइट से संभालें।',
-                roles_badge: 'एक जुड़ा हुआ स्टूडियो',
-                roles_title: 'हर कोई अपने आप अपडेट रहता है',
-                roles_lead: 'चाहे आप दुकान चलाते हों, सिलाई करते हों, या नया सूट बनवा रहे हों—DarziDesk हर किसी को आसान और साफ़ स्क्रीन देता है।',
-                role_owner_t: 'दुकान मालिक',
-                role_owner_d: 'आज के ऑर्डर, कमाई, बकाया राशि, स्टाफ का काम, GST बिल और रिमाइंडर—सब एक ही जगह देखें।',
-                role_karigar_t: 'मास्टर कारीगर',
-                role_karigar_d: 'अपने दिए गए कपड़े देखें, सही नाप जांचें, काम पूरा होने पर "Mark Done" दबाएं और अपनी कमाई देखें।',
-                role_cust_t: 'ग्राहक',
-                role_cust_d: 'आस-पास के दर्ज़ी खोजें, सिलाई की लाइव स्थिति देखें, WhatsApp अपडेट पाएं, UPI से भुगतान करें और बिल डाउनलोड करें।',
-                steps_badge: '4 आसान कदम',
-                steps_title: '4 आसान कदमों में आपका रोज़ का ऑर्डर फ़्लो',
-                dash_badge: 'आपका कंट्रोल सेंटर',
-                dash_title: 'अपना डैशबोर्ड समझें',
-                dash_intro: 'DarziDesk खोलते ही डैशबोर्ड आपको बता देता है कि आज आपकी दुकान कैसा काम कर रही है—बिना किसी हिसाब-किताब की कॉपी के।',
-                dash_s1_t: 'सक्रिय ऑर्डर (Active Orders)',
-                dash_s1_d: 'अभी दुकान में कितने कपड़े कटिंग, सिलाई या फिनिशिंग में चल रहे हैं।',
-                dash_s2_t: 'आज तैयार (Ready Today)',
-                dash_s2_d: 'आज डिलीवरी के लिए तैयार कपड़े, ताकि शाम से पहले ग्राहक को याद दिला सकें।',
-                dash_s3_t: 'महीने की कमाई और बकाया',
-                dash_s3_d: 'कितना पैसा आ गया है और कितना पैसा अभी ग्राहकों से लेना बाकी है।',
-                dash_s4_t: 'साप्ताहिक कमाई ग्राफ़',
-                dash_s4_d: 'एक नज़र में देखें कि सप्ताह के किन दिनों में दुकान की कमाई सबसे ज़्यादा रही।',
-                dash_tip: '💡 सुझाव: यही डैशबोर्ड आपके मोबाइल फोन और कंप्यूटर वेब ब्राउज़र दोनों पर आसानी से चलता है।',
-                ord_badge: 'कोई डिलीवरी नहीं छूटेगी',
-                ord_title: 'ऑर्डर और WhatsApp अपडेट संभालें',
-                ord_intro: 'कपड़ा आने से लेकर ग्राहक के खुश होकर ले जाने तक हर ऑर्डर को आसानी से ट्रैक करें।',
-                ord_s1_t: 'तुरंत खोजें और फ़िल्टर करें',
-                ord_s1_d: 'नाम या नंबर से कोई भी ऑर्डर सेकंडों में खोजें। लंबित, तैयार या डिलीवर पर टैप करें।',
-                ord_s2_t: 'कपड़े और डिज़ाइन की फ़ोटो जोड़ें',
-                ord_s2_d: 'ऑर्डर के अंदर ही कपड़े, डिज़ाइन रेफ़रेंस, फिटिंग या तैयार पोशाक की फ़ोटो सेव करें।',
-                ord_s3_t: 'एक-टैप "Ready" विकल्प',
-                ord_s3_d: 'जैसे ही आप ऑर्डर को तैयार चिह्नित करते हैं, DarziDesk तुरंत WhatsApp पर रेडी स्लिप भेजने और तैयार फ़ोटो जोड़ने का विकल्प देता है।',
-                ord_s4_t: 'PDF और लाइव ट्रैकिंग भेजें',
-                ord_s4_d: 'रेडी स्लिप, इनवॉइस, भुगतान रसीद और लाइव ट्रैकिंग लिंक सीधे ग्राहक के WhatsApp पर भेजें।',
-                meas_badge: 'कागज़ की डायरी की ज़रूरत नहीं',
-                meas_title: 'डिजिटल नाप पुस्तिका और फ़ोटो',
-                meas_intro: 'अब किसी ग्राहक का नाप कभी न खोएं। छाती, कंधा, आस्तीन, कमर और हर नोट उनके नाम से सुरक्षित रहता है।',
-                meas_s1_t: 'साफ़ और आसान कार्ड',
-                meas_s1_d: 'ऊपर ग्राहक का नाम, सुनहरे रंग में कपड़े का प्रकार और साफ़-सुथरे बॉक्स में हर नाप।',
-                meas_s2_t: 'एक टैप में कॉपी करें',
-                meas_s2_d: 'पुराने ग्राहक ने फिर से सूट या कुर्ता बनवाया? कॉपी आइकन दबाएं और सेकंडों में उनका नाप दोबारा उपयोग करें।',
-                meas_s3_t: 'रेफ़रेंस और फिटिंग फ़ोटो',
-                meas_s3_d: 'कॉलर, जेब या फिटिंग की फ़ोटो सेव करें ताकि कारीगर पहली बार में सही सिलाई करे।',
-                meas_s4_t: 'बिना इंटरनेट के भी काम करे',
-                meas_s4_d: 'नेटवर्क न होने पर भी नाप सेव हो जाता है—इंटरनेट आते ही यह अपने आप सिंक हो जाता है।',
-                pay_badge: 'तेज़ी से भुगतान पाएं',
-                pay_title: 'GST बिल, UPI QR और पेमेंट लिंक',
-                pay_intro: 'प्रोफ़ेशनल बिलिंग अब बेहद आसान। साफ़ GST इनवॉइस भेजें और किसी भी UPI ऐप से तुरंत भुगतान लें।',
-                pay_s1_t: 'तुरंत UPI QR कोड',
-                pay_s1_d: 'किसी भी बिल में QR आइकन दबाएं और सही बकाया राशि वाला स्कैन करने लायक QR कोड दिखाएं।',
-                pay_s2_t: 'शेयर करने योग्य पेमेंट लिंक',
-                pay_s2_d: 'Razorpay पेमेंट लिंक बनाकर WhatsApp पर भेजें—भुगतान होते ही बिल अपने आप अपडेट हो जाता है।',
-                pay_s3_t: 'ऑटो GST और रसीद',
-                pay_s3_d: 'सेटिंग्स में एक बार GSTIN जोड़ें। CGST/SGST/IGST, प्रिंट रसीद और मासिक GSTR-1 सारांश अपने आप तैयार।',
-                pay_tip: '💡 सुझाव: QR भुगतान तुरंत शुरू करने के लिए प्रोफ़ाइल → व्यवसाय सेटिंग्स → भुगतान में अपनी UPI आईडी सेव करें।',
-                kar_badge: 'आपकी टीम के लिए आसान',
-                kar_title: 'कारीगर पोर्टल और कमाई',
-                kar_intro: 'अपने दर्जियों और कारीगरों को बेहद आसान स्क्रीन दें—कोई उलझन नहीं, सिर्फ़ उनके काम और कमाई का हिसाब।',
-                kar_s1_t: 'मेरे काम की सूची',
-                kar_s1_d: 'लंबित, चालू और पूरे काम के बीच आसानी से बदलकर देखें कि आगे क्या सिलना है।',
-                kar_s2_t: 'एक टैप में "Mark Done"',
-                kar_s2_d: 'काम पूरा हुआ? Mark Done दबाएं, चाहें तो छोटा नोट जोड़ें—मालिक को तुरंत पता चल जाएगा।',
-                kar_s3_t: 'ऑटो पीस-रेट कमाई',
-                kar_s3_d: 'मालिक व्यवसाय सेटिंग्स → पीस रेट में एक बार दर तय कर दें। हर पूरा काम कारीगर की मासिक कमाई में अपने आप जुड़ जाता है।',
-                cust_badge: 'बेहतर ग्राहक अनुभव',
-                cust_title: 'आपके ग्राहक क्या कर सकते हैं',
-                cust_c1_t: 'आपका स्टूडियो खोजें',
-                cust_c1_d: 'ग्राहक सिलाई दुकानें देख सकते हैं, रेटिंग जांच सकते हैं और ऑनलाइन फिटिंग बुक कर सकते हैं।',
-                cust_c2_t: 'लाइव ऑर्डर ट्रैक करें',
-                cust_c2_d: 'बार-बार फोन करने की ज़रूरत नहीं—ग्राहक अपने फोन या ट्रैकिंग लिंक पर हर सिलाई स्टेज देख सकते हैं।',
-                cust_c3_t: 'भुगतान और रसीद सेव करें',
-                cust_c3_d: 'ग्राहक UPI QR या लिंक से भुगतान कर सकते हैं और कभी भी बिल व रसीद PDF डाउनलोड कर सकते हैं।',
-                set_badge: 'आसान सेटअप और सुरक्षा',
-                set_title: 'अलर्ट, सेटिंग्स और खाता गोपनीयता',
-                set_c1_t: 'सूचनाएं और ऑटो रिमाइंडर',
-                set_c1_d: 'नोटिफिकेशन सेंटर में तुरंत ऑर्डर अलर्ट पाएं। बाएं स्वाइप करें या × दबाकर हटाएं, और व्यवसाय सेटिंग्स में ऑटो रिमाइंडर चालू करें।',
-                set_c2_t: 'आसान लॉगिन और दो भाषाएं',
-                set_c2_d: 'सिर्फ़ मोबाइल नंबर और OTP (ऑटो-फ़ेच), Google, Apple या ईमेल से लॉगिन करें। प्रोफ़ाइल → ऐप भाषा से कभी भी English और हिंदी बदलें।',
-                set_c3_t: 'आसान खाता हटाने की सुविधा',
-                set_c3_d: 'ग्राहक और दुकान मालिक दोनों प्रोफ़ाइल → खाता हटाएं से कभी भी खाता हटा सकते हैं। बस DELETE टाइप करें—पासवर्ड की ज़रूरत नहीं।',
-                set_c4_t: 'मोबाइल या कंप्यूटर पर उपयोग करें',
-                set_c4_d: 'Android/iOS ऐप और darzidesk.shop वेब डैशबोर्ड पर आपका सारा डेटा हमेशा सिंक रहता है।',
-                faq_badge: 'त्वरित मदद',
-                faq_title: 'अक्सर पूछे जाने वाले सवाल',
-                faq1_q: 'क्या लॉगिन करने के लिए पासवर्ड याद रखना ज़रूरी है?',
-                faq1_a: 'नहीं! आप अपने मोबाइल नंबर और OTP से, या Google / Apple से तुरंत लॉगिन कर सकते हैं।',
-                faq2_q: 'क्या मैं DarziDesk हिंदी में उपयोग कर सकता हूँ?',
-                faq2_a: 'हाँ! DarziDesk English और हिंदी दोनों में उपलब्ध है। प्रोफ़ाइल → ऐप भाषा से कभी भी बदलें।',
-                faq3_q: 'अगर नाप लेते समय इंटरनेट बंद हो जाए तो क्या होगा?',
-                faq3_a: 'आपका नाप फोन में सुरक्षित सेव हो जाता है और "Pending Sync" दिखाता है। इंटरनेट आते ही यह अपने आप अपलोड हो जाएगा।',
-                faq4_q: 'UPI QR भुगतान कैसे शुरू करें?',
-                faq4_a: 'प्रोफ़ाइल → व्यवसाय सेटिंग्स → भुगतान में जाकर अपनी UPI आईडी और दुकान का नाम सेव करें। इसके बाद हर बिल पर QR कोड दिखेगा।',
-                faq5_q: 'मैं अपना खाता कैसे हटाऊं?',
-                faq5_a: 'प्रोफ़ाइल → खाता हटाएं खोलें, बॉक्स में DELETE टाइप करें और बटन दबाएं। पासवर्ड की आवश्यकता नहीं है।',
-                footer_cta: 'DarziDesk स्टूडियो खोलें',
-                footer_copy: '© DarziDesk — सिलाई दुकानों के लिए सरल और आधुनिक सॉफ़्टवेयर।'
-            }
-        };
-
         function applyLang(lang) {
-            const dict = i18n[lang] || i18n.en;
-            document.documentElement.lang = lang;
-            document.querySelectorAll('[data-i18n]').forEach(el => {
-                const key = el.getAttribute('data-i18n');
-                if (dict[key]) el.textContent = dict[key];
-            });
+            const target = lang === 'hi' ? 'hi' : 'en';
+            document.documentElement.lang = target;
             document.querySelectorAll('.lang-btn').forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.lang === lang);
+                btn.classList.toggle('active', btn.dataset.lang === target);
             });
-            try { localStorage.setItem('dd_docs_lang', lang); } catch (_) {}
+            try { localStorage.setItem('dd_docs_lang', target); } catch (_) {}
         }
 
         document.querySelectorAll('.lang-btn').forEach(btn => {
